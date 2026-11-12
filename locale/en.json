@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session groups",
+    "description": "Adds one level of session groups under every workspace in the sidebar, with fixed Ungrouped and Archived buckets."
+  }
+}
