@@ -1,0 +1,19 @@
+# Session groups bundle patch.
+#
+# Two activation modes are supported, both verified:
+#
+# 1. Feature mode (current): the shipped `ui-workspace` row stays enabled and
+#    provides the browsing services, row actions, dialogs, toasts, context menus,
+#    dictionaries and the `uiWorkspace` service; this bundle occupies the region at
+#    priority -1 with the hand-written client (`client.js`).
+# 2. Takeover mode: add the `disabled: true` override for `ui-workspace` below and
+#    point `exports["./client"]` at `./lib/client.js` (the build of the vendored
+#    browser). This bundle then owns every registration the shipped row used to make.
+#    Note: `dsh.client.inject` must not name the disabled row — `tools/check.mjs`
+#    enforces that, because a dependency on a disabled row breaks client-graph
+#    ordering and other packages lose their slot kits.
+#
+# Reverting either mode: remove this bundle (or disable the row) and restart the host.
+- insert:
+    - id: session-groups
+      name: '@local/dsh-session-groups'
