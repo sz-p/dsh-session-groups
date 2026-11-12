@@ -6,8 +6,8 @@
   "description": "Session groups under every workspace in the Harness sidebar, with fixed Ungrouped and Archived buckets.",
   "exports": {
     ".": "./index.js",
-    "./client": "./lib/client.js",
-    "./client.handwritten": "./client.js",
+    "./client": "./client.js",
+    "./client.takeover": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
