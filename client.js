@@ -1770,11 +1770,13 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                     void reorderSession(context.workspaceId, dragged, beforeSessionId, context.groupId)
                   },
           },
-          // The shipped row renders a dot only while the primary status is not idle,
-          // and leaves the cell empty for archived and blank rows. A running child
-          // session counts as the ongoing state.
+          // The leading cell is always rendered, like the shipped row: it holds the dot
+          // only while the primary status is not idle (a running child counts as
+          // ongoing) and stays an empty 16px cell for idle, archived and blank rows.
+          // Keeping the cell present holds every session title on one guide, which is
+          // the same cell the watermark "expand/collapse" row reserves.
           isBlank || isArchived || (state === 'idle' && subagents === 0)
-            ? null
+            ? h('span', { className: 'dsg-slot' })
             : h(StatusSlot, { state: subagents > 0 ? 'running' : state }),
           h(
             'span',
