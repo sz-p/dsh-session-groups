@@ -190,7 +190,7 @@ function prepareNpmrc() {
   const userNpmrc = join(homedir(), '.npmrc')
   const lines = existsSync(userNpmrc)
     ? readFileSync(userNpmrc, 'utf8').split(/\r?\n/).filter((line) => !/^\s*cafile\s*=/.test(line))
-    : ['registry=https://registry.npmjs.org/', 'strict-ssl=false']
+    : ['registry=https://registry.npmjs.org/']
   const path = join(TMP, 'npmrc')
   writeFileSync(path, `${lines.join('\n')}\n`, 'utf8')
   return path
@@ -219,7 +219,7 @@ function registerBundles() {
   const manifestPath = join(PROFILE, 'package.json')
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const bundles = manifest.dsh?.profile?.bundles ?? []
-  for (const name of ['@local/dsh-session-groups', '@local/dsh-seat-probe']) {
+  for (const name of ['@sz-p/dsh-session-groups', '@local/dsh-seat-probe']) {
     if (!bundles.includes(name)) bundles.push(name)
   }
   manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }

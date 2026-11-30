@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Vendored upstream sources: real, but not ours.
+vendor/** linguist-vendored
+
+*.png binary
+*.ico binary
