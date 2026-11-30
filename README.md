@@ -30,17 +30,24 @@
 
 要求：DSH Desktop `0.2.2-rc.x`（`engines.dsh` 为 `>=0.2.2-rc.1 <0.3.0`，已在 `0.2.2-rc.5` 实机验证）。开发 / 构建另需 Node.js 22+ 与 pnpm。
 
+在 DSH Web 的 **Plugins** 页面 → **Add plugin** → 输入包名 `@sz-p/dsh-session-groups`，安装并启用后重启 DSH。也可以直接用 CLI：
+
 ```powershell
-git clone https://gitee.com/sz-p/dsh-session-groups.git
-# 用绝对路径把本仓库链接进 profile（desktop 或 web 均可）
-dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
+dsh plugin --profile desktop add @sz-p/dsh-session-groups
 # host 侧改动需要重启 DSH，仅重载页面不够
+```
+
+从源码开发时，克隆仓库后用绝对路径链接进 profile：
+
+```powershell
+git clone https://github.com/sz-p/dsh-session-groups.git
+dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
 ```
 
 卸载后官方侧栏立即恢复，分组数据保留在 `<DSH_HOME>/dsh-session-groups/`：
 
 ```powershell
-dsh plugin --profile desktop remove @local/dsh-session-groups
+dsh plugin --profile desktop remove @sz-p/dsh-session-groups
 ```
 
 > **接管式安装**：`cordis.patch.yml` 停用官方的 `ui-workspace` 行，由本插件接管该包原有的全部注册（浏览区域及其 5 个子槽位、行操作、弹窗、toast、右键菜单、`uiWorkspace` 服务与字典）。也就是说它**替换整个侧栏浏览区域**，而不是在旁边加几行。想回到「官方侧栏 + 少量注入」的形态，可切到 `feature` 回退模式（见[开发](#开发)）。
@@ -133,7 +140,6 @@ node tools/mode.mjs status   # 当前入口与官方行应有的状态
 - 无遥测、无统计、无外部网络请求；唯一的 HTTP 是宿主侧**回环 + 同源**的只读端点。
 - 分组数据只写本机 `<DSH_HOME>/dsh-session-groups/groups.v1.json`，不含会话正文。
 - 诊断文件（`.client-ping-*`、`.client-error`）只追加到本机 `DSH_HOME`，不会上传。
-- 仓库与文档中不含维护者的个人路径、邮箱或公司信息。
 
 ## 目录结构
 
@@ -161,6 +167,7 @@ docs/                    工程 / 状态 / 测试计划 / 上游基线 / 会话�
 | [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md) | 行为到测试的对照与 parity 清单 |
 | [`docs/UPSTREAM.md`](docs/UPSTREAM.md) | 上游原仓库的核实结果与迭代基线 |
 | [`docs/SESSIONS.md`](docs/SESSIONS.md) | 本工程的开发会话纪要（历史记录） |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | 开源发布与 npm 发布的工作清单、操作步骤 |
 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | 第三方代码与许可证 |
 
 ## 许可与第三方代码

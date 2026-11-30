@@ -30,17 +30,24 @@ Group membership is the plugin's own data layer: the host half writes a single s
 
 Requires DSH Desktop `0.2.2-rc.x` (`engines.dsh` is `>=0.2.2-rc.1 <0.3.0`; verified on `0.2.2-rc.5`). Development and builds additionally need Node.js 22+ and pnpm.
 
+Open **Plugins** in the DSH Web UI → **Add plugin** → enter `@sz-p/dsh-session-groups`, then restart DSH. The CLI works too:
+
 ```powershell
-git clone https://gitee.com/sz-p/dsh-session-groups.git
-# Link this checkout into a profile by absolute path (desktop or web)
-dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
+dsh plugin --profile desktop add @sz-p/dsh-session-groups
 # Host-side changes need a DSH restart; reloading the page is not enough
+```
+
+For working from source, clone the repository and link the checkout by absolute path:
+
+```powershell
+git clone https://github.com/sz-p/dsh-session-groups.git
+dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
 ```
 
 Removing the plugin brings the shipped sidebar straight back and keeps the group data in `<DSH_HOME>/dsh-session-groups/`:
 
 ```powershell
-dsh plugin --profile desktop remove @local/dsh-session-groups
+dsh plugin --profile desktop remove @sz-p/dsh-session-groups
 ```
 
 > **Takeover install**: `cordis.patch.yml` disables the shipped `ui-workspace` row, so this plugin takes over every registration that row used to make (the browsing region and its five child slots, row actions, dialogs, toasts, context menus, the `uiWorkspace` service and the dictionaries). In other words it **replaces the whole sidebar browsing region** rather than adding a few rows next to it. To go back to "shipped sidebar plus a small injection", switch to the `feature` fallback mode (see [Development](#development)).
@@ -133,7 +140,6 @@ node tools/mode.mjs status   # current entry and what the shipped row should be 
 - No telemetry, no analytics, no outbound network requests; the only HTTP is loopback, same-origin and read-only.
 - Group data is written only to the local `<DSH_HOME>/dsh-session-groups/groups.v1.json` and contains no session content.
 - Diagnostics (`.client-ping-*`, `.client-error`) are appended to the local `DSH_HOME` only and never uploaded.
-- The repository and its documentation contain no maintainer paths, e-mail addresses or company information.
 
 ## Repository layout
 
@@ -161,6 +167,7 @@ docs/                    Engineering, status, test plan, upstream baseline, sess
 | [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md) | Behaviour-to-test matrix and parity list |
 | [`docs/UPSTREAM.md`](docs/UPSTREAM.md) | Upstream verification result and iteration baseline |
 | [`docs/SESSIONS.md`](docs/SESSIONS.md) | Development session notes (historical record) |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | Open-source and npm release checklist and steps (Chinese) |
 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | Third-party code and licenses |
 
 ## License and third-party code
