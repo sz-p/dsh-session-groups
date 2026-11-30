@@ -34,23 +34,55 @@ A live render of the plugin in a real Harness, regenerated with `pnpm shots`: un
 
 ## Install
 
-Requires DSH Desktop `0.2.2-rc.x` (`engines.dsh` is `>=0.2.2-rc.1 <0.3.0`; verified on `0.2.2-rc.5`). Development and builds additionally need Node.js 22+ and pnpm.
+### Requirements
 
-Open **Plugins** in the DSH Web UI → **Add plugin** → enter `@psz/dsh-session-groups`, then restart DSH. The CLI works too:
+- **DSH Runtime**: DSH Desktop `0.2.2-rc.x` (`engines.dsh` is `>=0.2.2-rc.1 <0.3.0`; verified on `0.2.2-rc.5`).
+- **Development & Build**: Node.js 22+ and pnpm 12+.
+
+### Installation Methods
+
+#### Method 1: Via DSH Web UI (Recommended)
+
+1. Open the DSH Web UI and navigate to the **Plugins** settings page.
+2. Click **Add plugin**.
+3. Enter the package name:
+   ```text
+   @psz/dsh-session-groups
+   ```
+4. Confirm installation and enable the plugin.
+5. **Restart DSH Desktop** for host-side changes to take effect (reloading the page is not enough).
+
+#### Method 2: Via DSH CLI
+
+Run the following command in your terminal to install into the current profile (e.g. `desktop`):
 
 ```powershell
+# Add and install the plugin
 dsh plugin --profile desktop add @psz/dsh-session-groups
-# Host-side changes need a DSH restart; reloading the page is not enough
+
+# Restart DSH Desktop to take effect
 ```
 
-For working from source, clone the repository and link the checkout by absolute path:
+#### Method 3: From Source via Local Link (Development)
+
+For customization or development:
 
 ```powershell
+# 1. Clone the repository
 git clone https://github.com/sz-p/dsh-session-groups.git
+cd dsh-session-groups
+
+# 2. Install dependencies and build client bundle
+pnpm install
+pnpm bundle
+
+# 3. Symlink local checkout into DSH profile
 dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
 ```
 
-Removing the plugin brings the shipped sidebar straight back and keeps the group data in `<DSH_HOME>/dsh-session-groups/`:
+### Uninstallation
+
+Removing the plugin immediately restores the official sidebar. Your group data is preserved in `<DSH_HOME>/dsh-session-groups/`, so reinstalling restores your previous groups:
 
 ```powershell
 dsh plugin --profile desktop remove @psz/dsh-session-groups

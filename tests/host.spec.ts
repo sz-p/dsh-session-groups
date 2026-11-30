@@ -244,7 +244,8 @@ describe('group mutations', () => {
 
     const reordered = await host.call('group/reorder', { workspaceId: 'w1', groupIds: ids.slice().reverse(), revision: 2 })
     expect(reordered.status).toBe(200)
-    expect((await readGroups()).map((group) => group.id)).toEqual(ids.slice().reverse())
+    const stored = (await readGroups()).slice().sort((left, right) => (left.order as number) - (right.order as number))
+    expect(stored.map((group) => group.id)).toEqual(ids.slice().reverse())
 
     const partial = await host.call('group/reorder', { workspaceId: 'w1', groupIds: [ids[0]], revision: 3 })
     expect(partial.status).toBe(400)

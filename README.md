@@ -34,29 +34,61 @@
 
 ## 安装
 
-要求：DSH Desktop `0.2.2-rc.x`（`engines.dsh` 为 `>=0.2.2-rc.1 <0.3.0`，已在 `0.2.2-rc.5` 实机验证）。开发 / 构建另需 Node.js 22+ 与 pnpm。
+### 环境要求
 
-在 DSH Web 的 **Plugins** 页面 → **Add plugin** → 输入包名 `@psz/dsh-session-groups`，安装并启用后重启 DSH。也可以直接用 CLI：
+- **DSH 运行环境**：DSH Desktop `0.2.2-rc.x`（`engines.dsh` 为 `>=0.2.2-rc.1 <0.3.0`，已在 `0.2.2-rc.5` 实机验证）。
+- **开发与构建环境**：Node.js 22+ 与 pnpm 12+。
+
+### 安装方式
+
+#### 方式一：通过 DSH Web 界面安装（推荐）
+
+1. 打开 DSH Web 界面（侧栏点击 **Plugins** / 插件管理页面）。
+2. 点击 **Add plugin**（添加插件）。
+3. 在输入框中输入包名：
+   ```text
+   @psz/dsh-session-groups
+   ```
+4. 确认安装并启用插件。
+5. **重启 DSH Desktop** 使宿主半边改动生效（仅刷新页面不够）。
+
+#### 方式二：通过 DSH CLI 命令行安装
+
+在终端中执行以下命令添加到当前 profile（例如 `desktop`）：
 
 ```powershell
+# 添加并安装插件
 dsh plugin --profile desktop add @psz/dsh-session-groups
-# host 侧改动需要重启 DSH，仅重载页面不够
+
+# 重启 DSH Desktop 生效
 ```
 
-从源码开发时，克隆仓库后用绝对路径链接进 profile：
+#### 方式三：从源码本地链接安装（开发调试）
+
+如需二次开发或从源码运行：
 
 ```powershell
+# 1. 克隆仓库
 git clone https://github.com/sz-p/dsh-session-groups.git
+cd dsh-session-groups
+
+# 2. 安装依赖并构建产物
+pnpm install
+pnpm bundle
+
+# 3. 将本地路径软链接至 DSH profile
 dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
 ```
 
-卸载后官方侧栏立即恢复，分组数据保留在 `<DSH_HOME>/dsh-session-groups/`：
+### 卸载说明
+
+卸载插件后官方侧栏立即恢复，分组数据仍保留在 `<DSH_HOME>/dsh-session-groups/`，重新安装后即可恢复原先分组：
 
 ```powershell
 dsh plugin --profile desktop remove @psz/dsh-session-groups
 ```
 
-> **接管式安装**：`cordis.patch.yml` 停用官方的 `ui-workspace` 行，由本插件接管该包原有的全部注册（浏览区域及其 5 个子槽位、行操作、弹窗、toast、右键菜单、`uiWorkspace` 服务与字典）。也就是说它**替换整个侧栏浏览区域**，而不是在旁边加几行。想回到「官方侧栏 + 少量注入」的形态，可切到 `feature` 回退模式（见[开发](#开发)）。
+> **接管式安装说明**：`cordis.patch.yml` 停用官方的 `ui-workspace` 行，由本插件接管该包原有的全部注册（浏览区域及其 5 个子槽位、行操作、弹窗、toast、右键菜单、`uiWorkspace` 服务与字典）。也就是说它**替换整个侧栏浏览区域**，而不是在旁边加几行。想回到「官方侧栏 + 少量注入」的形态，可切到 `feature` 回退模式（见[开发](#开发)）。
 
 ## 使用
 
