@@ -2,6 +2,7 @@ node_modules/
 .build/
 backup/
 .tmp/
+.pnpm-store/
 
 # Agent worktrees and editor/OS noise never belong to a release tree.
 .agents/
