@@ -960,6 +960,221 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       return t('error.generic', { detail: String(error?.message ?? error) })
     }
 
+    // ---- foreign row seats --------------------------------------------------
+    // The shipped browsing entry declares the per-row seats
+    // (`sidebar.session.row.leading`, `.trailing`, `.hover`) and other packages
+    // contribute to them. This bundle shadows that entry, so the declaration
+    // outlives the renderer that used to call `renderSlot`, and the
+    // contributions (the forge worktree/change-request glyphs, the schedule
+    // clock mark and task list, ...) would disappear from the sidebar. A
+    // replacement may not declare those child slots again — declaring is
+    // claiming — so the seats are rendered here from the registry's live
+    // winner list, with the same standard props and the same inject face the
+    // coordinator would have bound.
+    //
+    // One entry failing must never take the sidebar with it: each foreign
+    // component sits in its own boundary and simply leaves its seat empty.
+
+    const FOREIGN_STANDARD_PROPS = [
+      'useRemoteAccess',
+      'useResource',
+      'useContextMenu',
+      'useWorkspaces',
+      'usePanelInfo',
+      'useSessions',
+      'useSessionStatus',
+      'useSessionRetainInfo',
+      'useSessionAccess',
+      'useWorkspaceAccess',
+      'renderFactorySlot',
+    ]
+
+    /** One selector hook per observable source, cached like the shipped binder. */
+    const foreignHookCache = new WeakMap()
+    function foreignSelectorHook(source) {
+      let hook = foreignHookCache.get(source)
+      if (hook === undefined) {
+        const subscribe = (listener) => source.subscribe(listener)
+        const getSnapshot = () => source.getSnapshot()
+        hook = (selector) => selector(React.useSyncExternalStore(subscribe, getSnapshot))
+        foreignHookCache.set(source, hook)
+      }
+      return hook
+    }
+
+    function foreignName(name) {
+      return `use${name.charAt(0).toUpperCase()}${name.slice(1)}`
+    }
+
+    /** Bind an entry's inject face: plain props stay, `hooks` become selector hooks. */
+    const foreignInjectCache = new WeakMap()
+    function foreignInject(entry) {
+      let bound = foreignInjectCache.get(entry)
+      if (bound !== undefined) return bound
+      bound = {}
+      let face
+      try {
+        face = typeof entry.inject === 'function' ? entry.inject() : undefined
+      } catch (error) {
+        reportForeignSeat(entry, error)
+      }
+      if (face !== null && typeof face === 'object') {
+        for (const [name, value] of Object.entries(face)) {
+          if (name === 'hooks') {
+            for (const [hookName, source] of Object.entries(value ?? {})) {
+              if (source !== null && typeof source === 'object' && typeof source.getSnapshot === 'function') {
+                bound[foreignName(hookName)] = foreignSelectorHook(source)
+              }
+            }
+          } else if (name !== 'keyedHooks') {
+            bound[name] = value
+          }
+        }
+      }
+      foreignInjectCache.set(entry, bound)
+      return bound
+    }
+
+    /** The entry's own locale namespace, translated by the live locale service. */
+    const foreignTranslateCache = new WeakMap()
+    function foreignTranslate(entry, locale) {
+      if (entry.locale === undefined || locale === undefined || typeof locale.bind !== 'function') return undefined
+      let byLocale = foreignTranslateCache.get(entry)
+      if (byLocale === undefined) {
+        byLocale = new WeakMap()
+        foreignTranslateCache.set(entry, byLocale)
+      }
+      let translate = byLocale.get(locale)
+      if (translate === undefined) {
+        translate = locale.bind(entry.locale)
+        byLocale.set(locale, translate)
+      }
+      return translate
+    }
+
+    /** Report one broken foreign entry once, not once per row. */
+    const foreignReported = new WeakSet()
+    function reportForeignSeat(entry, error) {
+      if (entry !== null && typeof entry === 'object') {
+        if (foreignReported.has(entry)) return
+        foreignReported.add(entry)
+      }
+      const id = entry?.options?.id ?? entry?.options?.key ?? 'entry'
+      void call('client/error', {
+        message: `slot seat ${String(id)}: ${String(error?.message ?? error)}`,
+        stack: String(error?.stack ?? ''),
+      }).catch(() => {})
+    }
+
+    /** Stable per-registration key, so a replaced entry remounts (and retries). */
+    const foreignEntryKeys = new WeakMap()
+    let foreignEntrySequence = 0
+    function foreignEntryKey(entry) {
+      let key = foreignEntryKeys.get(entry)
+      if (key === undefined) {
+        foreignEntrySequence += 1
+        key = foreignEntrySequence
+        foreignEntryKeys.set(entry, key)
+      }
+      return key
+    }
+
+    class ForeignSeatBoundary extends React.Component {
+      constructor(props) {
+        super(props)
+        this.state = { failed: false }
+      }
+
+      static getDerivedStateFromError() {
+        return { failed: true }
+      }
+
+      componentDidCatch(error) {
+        reportForeignSeat(this.props.entry, error)
+      }
+
+      render() {
+        return this.state.failed === true ? null : this.props.children
+      }
+    }
+
+    /**
+     * Render the live winners of one declared list seat for a session row.
+     * Subscribes to the seat's version so a contribution arriving later (or
+     * replaced by HMR) repaints the rows without a reload.
+     */
+    function ForeignSeat({ slot, sessionId, services, standard }) {
+      const registry = services.slots
+      const subscribe = useMemo(
+        () => (listener) =>
+          registry !== undefined && typeof registry.subscribe === 'function'
+            ? registry.subscribe(slot, listener)
+            : () => {},
+        [registry, slot],
+      )
+      const getVersion = useMemo(
+        () => () => (registry !== undefined && typeof registry.getVersion === 'function' ? registry.getVersion(slot) : 0),
+        [registry, slot],
+      )
+      React.useSyncExternalStore(subscribe, getVersion)
+      if (registry === undefined || typeof registry.entriesOfSlot !== 'function') return null
+      let winners
+      try {
+        winners = registry.entriesOfSlot(slot)
+      } catch (error) {
+        reportForeignSeat(null, error)
+        return null
+      }
+      if (winners.length === 0) return null
+      // The outlet's row order: explicit `order`, ties in registration order.
+      const entries = winners
+        .map((entry, index) => ({ entry, index }))
+        .sort(
+          (left, right) =>
+            (left.entry.options?.order ?? 0) - (right.entry.options?.order ?? 0) || left.index - right.index,
+        )
+        .map(({ entry }) => entry)
+      return h(
+        'span',
+        { 'data-slot': slot, style: { display: 'contents' } },
+        entries.map((entry) => {
+          const props = { ...standard, ...foreignInject(entry), sessionId }
+          const translate = foreignTranslate(entry, services.locale)
+          if (translate !== undefined) props.t = translate
+          return h(
+            ForeignSeatBoundary,
+            { key: `e${foreignEntryKey(entry)}`, entry },
+            h(entry.component, props),
+          )
+        }),
+      )
+    }
+
+    /** Standard props this slot's foreign entries receive from our own registration. */
+    function foreignStandard(props) {
+      const standard = {}
+      for (const name of FOREIGN_STANDARD_PROPS) {
+        if (typeof props[name] === 'function') standard[name] = props[name]
+      }
+      return standard
+    }
+
+    /** Diagnostics: which contributions the three row seats currently carry. */
+    function foreignSeatIds(services) {
+      const seats = {}
+      for (const key of ['sidebar.session.row.leading', 'sidebar.session.row.trailing', 'sidebar.session.row.hover']) {
+        const name = key.slice(key.lastIndexOf('.') + 1)
+        try {
+          seats[name] = (services.slots?.entriesOfSlot?.(key) ?? []).map(
+            (entry) => String(entry.options?.id ?? entry.options?.key ?? 'entry'),
+          )
+        } catch (error) {
+          seats[name] = `error:${String(error?.message ?? error)}`
+        }
+      }
+      return seats
+    }
+
     function Row({ className, indent, title, role, onClick, onContextMenu, onDragOver, onDrop, onDragLeave, onDragEnd, draggable, onDragStart, onMouseEnter, onMouseLeave, children }) {
       return h(
         'div',
@@ -1211,6 +1426,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       const canDeleteWorkspace = useWorkspaceAccess(accessWorkspaceId, 'workspace/delete') !== false
 
       const services = props.services ?? {}
+      const foreign = foreignStandard(props)
       const uiWorkspace = services.uiWorkspace
       const workspacesService = services.workspaces
       const sessionsService = services.sessions
@@ -1887,6 +2103,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
             sessions,
             customGroups: remote.groups.length,
             stray: model.stray.length,
+            seats: foreignSeatIds(services),
           }),
         }).catch(() => {})
       }, [remote.phase, remote.groups.length, model])
@@ -1945,6 +2162,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
               openCard(() => ({
                 x: Math.max(8, Math.min(rect.left, window.innerWidth - 244 - 8)),
                 y: Math.min(rect.bottom + 8, window.innerHeight - 120),
+                sessionId: row.id,
                 title: titleOf(row),
                 path: abbreviatePath(row.cwd),
                 time: hoverRelativeTime(row.updatedAt),
@@ -1997,10 +2215,23 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
           // only while the primary status is not idle (a running child counts as
           // ongoing) and stays an empty 16px cell for idle, archived and blank rows.
           // Keeping the cell present holds every session title on one guide, which is
-          // the same cell the watermark "expand/collapse" row reserves.
-          isBlank || isArchived || (state === 'idle' && subagents === 0)
+          // the same cell the watermark "expand/collapse" row reserves. The shipped
+          // row also renders the leading seat in that idle cell (the schedule mark and
+          // other ambient contributions), so the seat is rendered here too.
+          isBlank || isArchived
             ? h('span', { className: 'dsg-slot' })
-            : h(StatusSlot, { state: subagents > 0 ? 'running' : state }),
+            : state === 'idle' && subagents === 0
+              ? h(
+                  'span',
+                  { className: 'dsg-slot' },
+                  h(ForeignSeat, {
+                    slot: 'sidebar.session.row.leading',
+                    sessionId: row.id,
+                    services,
+                    standard: foreign,
+                  }),
+                )
+              : h(StatusSlot, { state: subagents > 0 ? 'running' : state }),
           h(
             'span',
             {
@@ -2019,14 +2250,20 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
             },
             titleOf(row),
           ),
-          // The shipped row shows the resting cluster (time + pin) only for settled rows,
-          // swapping it for the action bar on hover.
+          // The shipped row shows the resting cluster (time + seat icons + pin) only
+          // for settled rows, swapping it for the action bar on hover.
           isBlank
             ? null
             : h(
                 'span',
                 { className: 'dsg-rowResting' },
                 h('span', { className: 'dsg-time' }, relativeTime(row.updatedAt)),
+                h(ForeignSeat, {
+                  slot: 'sidebar.session.row.trailing',
+                  sessionId: row.id,
+                  services,
+                  standard: foreign,
+                }),
                 isPinned && !isArchived
                   ? h('span', { className: 'dsg-pin', role: 'img', title: t('row.pinned'), 'aria-label': t('row.pinned') }, h(IconPin, { filled: true }))
                   : null,
@@ -3101,6 +3338,14 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                     h('div', { className: 'dsg-hoverTitle' }, hoverCard.title),
                     hoverCard.path === undefined || hoverCard.path.length === 0 ? null : h('div', { className: 'dsg-hoverPath' }, hoverCard.path),
                     hoverCard.time === undefined || hoverCard.time.length === 0 ? null : h('div', { className: 'dsg-hoverTime' }, hoverCard.time),
+                    hoverCard.sessionId === undefined
+                      ? null
+                      : h(ForeignSeat, {
+                          slot: 'sidebar.session.row.hover',
+                          sessionId: hoverCard.sessionId,
+                          services,
+                          standard: foreign,
+                        }),
                     hoverCard.status === undefined || hoverCard.status.length === 0
                       ? null
                       : h('div', { className: 'dsg-hoverStatus' }, hoverCard.status),
@@ -3117,6 +3362,10 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
           uiWorkspace: ctx.get('uiWorkspace'),
           workspaces: ctx.get('workspaces'),
           sessions: ctx.get('sessions'),
+          // The foreign row seats read the live slot registry and translate through
+          // each contribution's own locale namespace.
+          slots: ctx.slots,
+          locale: ctx.get('locale'),
         }
 
         // The shipped navigation treats an archived main selection as invalid: when
@@ -3162,8 +3411,9 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
               // occupant, and "declaring is claiming" makes a second declaration
               // of the same name throw. The shipped registration stays live
               // underneath ours, so other plugins' contributions to those slots
-              // keep working; they are simply not rendered while this plugin
-              // shadows the region.
+              // keep working; the row seats this sidebar can show are rendered
+              // explicitly from the registry (see ForeignSeat), and the shipped
+              // row actions are reimplemented above.
               priority: -1,
             },
             (props) => h(Boundary, null, h(Browser, { ...props, services })),

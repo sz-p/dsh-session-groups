@@ -105,9 +105,9 @@ dsh plugin --profile desktop remove @local/dsh-session-groups
 
 以下差异是按官方 bundle 源码逐条比对后得出的（截至 DSH 0.2.2-rc.1）。
 
-### A. 结构性无法实现（槽位机制限制）
+### A. 槽位机制限制（子座位改由登记表渲染）
 
-1. **不渲染其他插件的行级贡献**：官方占用者声明的 5 个子槽位（`sidebar.session.row.leading/trailing/hover`、`sidebar.workspaces.session.row.action`、`sidebar.workspaces.directoryFlow`）在"声明即占用"的规则下不能重复声明，而只有声明者才会拿到 `renderSlot`。本机实测丢失项：`sidebar.session.row.leading` 上的**定时任务时钟**（`schedule-mark`）、`sidebar.session.row.trailing` 上的 **forge 面板标记**（`forge-panel.row`）。官方自己的归档/置顶/新会话按钮已按同样图标与行为重实现；停用插件后其他插件的贡献照常显示。
+1. **其他插件的行级贡献按槽位登记表显式渲染**：官方占用者声明的 5 个子槽位（`sidebar.session.row.leading/trailing/hover`、`sidebar.workspaces.session.row.action`、`sidebar.workspaces.directoryFlow`）在"声明即占用"的规则下不能重复声明，而只有声明者才会拿到 `renderSlot`。本插件改用 `slots.entriesOfSlot()` 读取该槽位的实时胜出条目，按官方 outlet 的 props 约定（标准 props + 条目 `inject` 面 + 条目自己的 locale 命名空间）逐个渲染，因此 `sidebar.session.row.leading` 上的**定时任务时钟**（`schedule-mark`）、`sidebar.session.row.trailing` 上的 **forge 工作树/变更请求标记**（`forge-panel.row`）以及 `sidebar.session.row.hover` 上的对应卡片区段都能显示；每个条目自带错误边界，单个条目崩溃时只留空该座位。官方自己的归档/置顶/新会话按钮仍按同样图标与行为重实现。
 
 ### B. 原生有、本插件没有的功能
 
@@ -167,7 +167,7 @@ dsh plugin --profile desktop remove @local/dsh-session-groups
 
 ### 仍存在的差异
 
-**A. 结构上无法实现**：`sidebar.session.row.leading/trailing/hover` 上其他插件的贡献（本机实测为定时任务时钟 `schedule-mark` 与 forge 标记 `forge-panel.row`）因"声明即占用"渲染不到；停用插件即恢复。
+**A. 槽位子座位的呈现方式不同**：`sidebar.session.row.leading/trailing/hover` 上的其他插件贡献（本机实测为定时任务时钟 `schedule-mark` 与 forge 工作树/变更请求标记 `forge-panel.row`）由本插件按登记表显式渲染，不再经过官方 `renderSlot`；显示结果一致，但条目组件不持有官方 outlet 的 `renderSlot` 座位，若某个条目自己再声明并渲染子槽位则不可用。
 
 **B. 有意偏离（分组功能带来的）**：
 - 分组数据存在自己的 sidecar（`~/.dsh/dsh-session-groups/groups.v1.json`），会话的工作区归属仍由宿主掌握。
