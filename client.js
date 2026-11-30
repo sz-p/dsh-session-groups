@@ -912,6 +912,15 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       return { visible, hidden: rows.length - visible.length }
     }
 
+    /** Raise each group's watermark to its requirement; returns `marks` itself when nothing rises. */
+    function raiseWatermarks(marks, required) {
+      let raised = marks
+      for (const [key, watermark] of required) {
+        if (watermark > (raised[key] ?? SESSION_WATERMARK_BASE)) raised = { ...raised, [key]: watermark }
+      }
+      return raised
+    }
+
     async function call(endpoint, payload) {
       const response = await fetch(`${API}/${endpoint}`, {
         method: 'POST',
@@ -1153,6 +1162,11 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       const [collapsedWorkspaces, setCollapsedWorkspaces] = useState({})
       const [collapsedGroups, setCollapsedGroups] = useState({})
       const [expandedGroups, setExpandedGroups] = useState({})
+      // Per-group raised watermarks. Like the shipped browser, auto-revealed rows
+      // stay visible until the user folds the group (or the overflow row); a fresh
+      // recomputation every render would snap other groups shut whenever the
+      // current session changes.
+      const [storedWatermarks, setStoredWatermarks] = useState({})
       // My panel shows the archived bucket as a group by default (it is one of the two
       // fixed buckets), so "as a group" is the default here.
       const [archivedFilter, setArchivedFilter] = useState('show')
@@ -1879,6 +1893,33 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
 
       if (!wide) return null
 
+      /** Forget one or more groups' raised watermark (explicit fold, or collapsing the overflow). */
+      const dropWatermarks = (matches) =>
+        setStoredWatermarks((marks) => {
+          if (!Object.keys(marks).some(matches)) return marks
+          return Object.fromEntries(Object.entries(marks).filter(([key]) => !matches(key)))
+        })
+
+      // One requirement per rendered group: the base watermark, raised by any row
+      // that needs attention (running, waiting, unread, or the current session).
+      // Requirements are monotonic for the life of the panel (see storedWatermarks):
+      // switching to another session may reveal more rows here, but never folds rows
+      // the user can still see in the groups they left.
+      const requiredWatermarks = new Map()
+      for (const section of model.sections) {
+        for (const group of section.groups) {
+          requiredWatermarks.set(
+            `${section.workspaceId}::${group.key}`,
+            Math.max(SESSION_WATERMARK_BASE, requiredWatermark(group.sessions)),
+          )
+        }
+      }
+      const sessionWatermarks = raiseWatermarks(storedWatermarks, requiredWatermarks)
+      // Raise during render so the first frame already shows the required rows.
+      if (sessionWatermarks !== storedWatermarks) {
+        setStoredWatermarks((marks) => raiseWatermarks(marks, requiredWatermarks))
+      }
+
       const sessionRow = (row, indent, context) => {
         const isArchived = archived.has(row.id)
         const isPinned = pinned.has(row.id)
@@ -2130,6 +2171,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
               for (const section of model.sections) for (const group of section.groups) groups[`${section.workspaceId}::${group.key}`] = true
               groups.__stray = true
               setCollapsedGroups(groups)
+              setStoredWatermarks({})
             },
           })
           items.push({
@@ -2566,8 +2608,10 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                     className: 'dsg-row dsg-projectRow',
                     indent: baseIndent,
                     role: 'treeitem',
-                    onClick: () =>
-                      setCollapsedWorkspaces((current) => ({ ...current, [section.workspaceId]: current[section.workspaceId] !== true })),
+                    onClick: () => {
+                      if (open) dropWatermarks((storedKey) => storedKey.startsWith(`${section.workspaceId}::`))
+                      setCollapsedWorkspaces((current) => ({ ...current, [section.workspaceId]: current[section.workspaceId] !== true }))
+                    },
                     onContextMenu: (event) => {
                       event.preventDefault()
                       placeMenu(event, {
@@ -2677,9 +2721,10 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                         const isCurrentGroup = currentSessionId !== undefined && group.sessions.some((r) => r.id === currentSessionId)
                         const rows = group.sessions
                         const expanded = expandedGroups[key] === true
+                        const watermark = sessionWatermarks[key] ?? SESSION_WATERMARK_BASE
                         const { visible, hidden } = expanded
                           ? { visible: rows, hidden: 0 }
-                          : watermarkRows(rows, requiredWatermark(rows))
+                          : watermarkRows(rows, watermark)
                         return h(
                           'div',
                           { key },
@@ -2689,7 +2734,12 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                               className: 'dsg-row dsg-groupRow',
                               indent: groupIndent,
                               role: 'treeitem',
-                              onClick: () => setCollapsedGroups((current) => ({ ...current, [key]: current[key] !== true })),
+                              onClick: () => {
+                                // Folding the group resets its auto-revealed rows, exactly
+                                // like the shipped folder row.
+                                if (groupOpen) dropWatermarks((storedKey) => storedKey === key)
+                                setCollapsedGroups((current) => ({ ...current, [key]: current[key] !== true }))
+                              },
                               onContextMenu:
                                 group.kind === 'custom'
                                   ? (event) => {
@@ -2795,8 +2845,12 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                                         type: 'button',
                                         className: 'dsg-more',
                                         style: { '--dsg-indent': `${sessionIndent}px` },
-                                        onClick: () =>
-                                          setExpandedGroups((current) => ({ ...current, [key]: current[key] !== true })),
+                                        onClick: () => {
+                                          // Collapsing the overflow also drops the auto-raised
+                                          // watermark, so "展开其余 {n}" comes back as shipped.
+                                          if (expanded) dropWatermarks((storedKey) => storedKey === key)
+                                          setExpandedGroups((current) => ({ ...current, [key]: current[key] !== true }))
+                                        },
                                       },
                                       expanded ? t('sessions.collapse') : t('sessions.expand', { n: hidden }),
                                     )
