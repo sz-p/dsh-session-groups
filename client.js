@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-session-groups',
   factory(require) {
     const React = require('react')
-    const { useCallback, useEffect, useMemo, useRef, useState } = React
+    const { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } = React
     const h = React.createElement
 
     const API = 'dsh-session-groups/api'
@@ -361,15 +361,21 @@ window.__ModuleLoader__.load({
 .dsg-note{padding:10px 12px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .dsg-notice{padding:4px 8px;color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:18px}
 .dsg-banner{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-state-warn-primary);font-size:12px;line-height:18px}
-.dsg-menu{position:fixed;z-index:1100;box-sizing:border-box;display:flex;flex-direction:column;gap:0;min-width:min(144px,calc(100vw - 16px));max-width:min(360px,calc(100vw - 16px));padding:4px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-menu-surface-fill);-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);animation:dsg-fade .15s var(--ds-ease-in-out)}
+.dsg-menu{position:fixed;z-index:1100;box-sizing:border-box;display:flex;flex-direction:column;gap:0;min-width:min(144px,calc(100vw - 16px));max-width:min(360px,calc(100vw - 16px));padding:4px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-menu-surface-fill);-webkit-backdrop-filter:var(--dsw-menu-backdrop-filter);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);animation:dsg-fade .15s var(--ds-ease-in-out)}
 @keyframes dsg-fade{0%{opacity:0}}
+/* View options uses the shipped menu's dense variant and 200px width. */
+.dsg-menuView{min-width:min(200px,calc(100vw - 16px))}
+.dsg-menuDense .dsg-menuItem{min-height:30px;padding-block:4px}
+.dsg-menuDense .dsg-menuLabel{padding-block:3px}
 .dsg-menuItem{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;min-height:34px;padding:6px 8px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;line-height:20px;text-align:left;cursor:pointer}
 .dsg-menuItem:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.dsg-menuItem:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}
 .dsg-menuItemDanger{color:var(--dsw-alias-state-error-primary)}
 .dsg-menuItemDanger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger,var(--dsw-alias-interactive-bg-hover))}
 .dsg-menuSeparator{height:.5px;margin:3px 8px;background:var(--dsw-alias-border-l2)}
 .dsg-menuLabel{padding:6px 8px;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary)}
-.dsg-menuCheck{color:var(--dsw-alias-label-primary);font-size:11px;line-height:14px}
+/* The shipped menu keeps a 14px selection check at the trailing edge. */
+.dsg-menuCheck{flex:none;width:14px;height:14px;color:var(--dsw-alias-label-primary)}
 .dsg-menuItemIcon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:14px;height:14px;color:var(--dsw-alias-menu-icon)}
 .dsg-menuItemIcon svg{width:14px;height:14px}
 .dsg-menuItemLabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -612,6 +618,100 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
         h('path', { key: 'd', ...STROKE, d: 'M2.3 11H3.95' }),
         h('path', { key: 'e', ...STROKE, d: 'M7.85 11H13.7' }),
         h('circle', { key: 'f', ...STROKE, cx: 5.75, cy: 11, r: 1.45 }),
+      ], className)
+    }
+
+    /** `IconWorkspaceTreeOutlineRegular` — the shipped "workspace tree" group mode. */
+    function IconWorkspaceTree({ size = 14, className }) {
+      return svg(size, [
+        h('path', {
+          key: 'a',
+          ...STROKE,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          d: 'M14 12.05c0 .8-.65 1.45-1.46 1.45H3.46C2.65 13.5 2 12.85 2 12.05v-8.1c0-.8.65-1.45 1.46-1.45h2.4c.49 0 .94.24 1.21.65l.5.73c.27.4.73.65 1.21.65h3.76c.8 0 1.46.65 1.46 1.45v6.02Z',
+        }),
+        h('path', { key: 'b', ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M8.7 8.1v3M11.2 8.1v3' }),
+      ], className)
+    }
+
+    /** `IconFlatListOutlineRegular` — the shipped "single list" group mode. */
+    function IconFlatList({ size = 14, className }) {
+      return svg(size, [
+        h('path', { key: 'a', ...STROKE, strokeLinecap: 'round', d: 'M6 3.5h7.5M6 8h7.5M6 12.5h7.5' }),
+        h('path', { key: 'b', ...STROKE, strokeLinecap: 'round', d: 'M2.6 3.5h.01M2.6 8h.01M2.6 12.5h.01' }),
+      ], className)
+    }
+
+    /** `IconChevronsUpDownOutlineRegular` — the shipped "manual order" icon. */
+    function IconChevrons({ size = 14, className }) {
+      return svg(size, [
+        h('path', { key: 'a', ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', d: 'm5.1 6 2.9-2.9L10.9 6' }),
+        h('path', { key: 'b', ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', d: 'm5.1 10 2.9 2.9 2.9-2.9' }),
+      ], className)
+    }
+
+    /** `IconClockOutlineRegular` — the shipped "recently updated" icon. */
+    function IconClock({ size = 14, className }) {
+      return svg(size, [
+        h('path', { key: 'a', ...STROKE, d: 'M8 14C11.3137 14 14 11.3137 14 8C14 4.68629 11.3137 2 8 2C4.68629 2 2 4.68629 2 8C2 11.3137 4.68629 14 8 14Z' }),
+        h('path', { key: 'b', ...STROKE, d: 'M8 4.31V8.46L11 10.08' }),
+      ], className)
+    }
+
+    /** `IconQueueOutlineRegular` — the shipped "show archived as a group" icon. */
+    function IconQueue({ size = 14, className }) {
+      return svg(size, [
+        h('path', { key: 'a', ...STROKE, d: 'M5 6.75H11' }),
+        h('path', { key: 'b', ...STROKE, d: 'M5 9H8' }),
+        h('path', {
+          key: 'c',
+          ...STROKE,
+          d: 'M2.37067 11.2497C1.5872 9.89252 1.32042 8.29798 1.61945 6.7597C1.91847 5.22141 2.76317 3.84293 3.99801 2.87809C5.23285 1.91325 6.7747 1.427 8.33964 1.50888C9.90458 1.59076 11.3873 2.23526 12.5147 3.32369C13.6422 4.41232 14.3384 5.8717 14.4751 7.43304C14.6118 8.99438 14.1797 10.5525 13.2585 11.8205C12.3372 13.0885 10.9889 13.9809 9.4617 14.3334C8.18666 14.6277 6.8587 14.529 5.64964 14.0601C5.17095 13.8745 4.76937 13.4929 4.26509 13.3963C3.67389 13.2832 2.95232 13.5595 2.0377 14.3334',
+        }),
+      ], className)
+    }
+
+    /** `IconArchiveCheckOutlineRegular` — the shipped "archived only" icon. */
+    function IconArchiveCheck({ size = 14, className }) {
+      return svg(size, [
+        h('rect', { key: 'a', ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', x: 1.9, y: 2.1, width: 12.2, height: 3.4, rx: 1.1 }),
+        h('path', {
+          key: 'b',
+          ...STROKE,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          d: 'M2.95 5.7v4.8a2.9 2.9 0 0 0 2.9 2.9h4.3a2.9 2.9 0 0 0 2.9-2.9V5.7',
+        }),
+        h('path', { key: 'c', ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', d: 'm6 9.35 1.4 1.4 2.6-2.6' }),
+      ], className)
+    }
+
+    /** `IconArchiveOffOutlineRegular` — the shipped "hide archived" icon. */
+    function IconArchiveOff({ size = 14, className }) {
+      return svg(size, [
+        h('mask', { key: 'm', id: 'dsg-icon-archive-off-mask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 16, height: 16 },
+          h('rect', { x: 0, y: 0, width: 16, height: 16, fill: '#fff', stroke: 'none' }),
+          h('path', { d: 'm2.2 1.3 11.6 12.8', stroke: '#000', strokeWidth: 4 }),
+        ),
+        h('g', { key: 'g', mask: 'url(#dsg-icon-archive-off-mask)' },
+          h('rect', { ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', x: 1.9, y: 2.1, width: 12.2, height: 3.4, rx: 1.1 }),
+          h('path', { ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M2.95 5.7v4.8a2.9 2.9 0 0 0 2.9 2.9h4.3a2.9 2.9 0 0 0 2.9-2.9V5.7' }),
+        ),
+        h('path', { key: 's', ...STROKE, strokeLinecap: 'round', strokeLinejoin: 'round', d: 'm2.2 1.3 11.6 12.8' }),
+      ], className)
+    }
+
+    /** `IconCheckOutlineRegular` — the shipped selection check. */
+    function IconCheck({ size = 14, className }) {
+      return svg(size, [
+        h('path', {
+          key: 'a',
+          stroke: 'currentColor',
+          fill: 'none',
+          strokeWidth: 1,
+          d: 'M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4',
+        }),
       ], className)
     }
 
@@ -886,8 +986,31 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       return left.kind === 'view'
     }
 
-    function Menu({ x, y, items, onClose }) {
+    function Menu({ x, y, items, onClose, align, dense, listClassName }) {
       const reference = useRef(null)
+      const closeRef = useRef(onClose)
+      closeRef.current = onClose
+      const [placement, setPlacement] = useState(null)
+
+      // The shipped menu opens with `align="end"`: its trailing edge sits on the
+      // trigger's trailing edge, so a menu anchored to a right-hand icon stays
+      // inside the sidebar. Measure before paint and clamp to the viewport; the
+      // measurement is state (not an inline DOM write) so a parent re-render
+      // cannot undo it.
+      useLayoutEffect(() => {
+        const element = reference.current
+        if (element === null) return
+        const rect = element.getBoundingClientRect()
+        const width = rect.width
+        const height = rect.height
+        const left =
+          align === 'end'
+            ? Math.max(8, Math.min(x - width, window.innerWidth - width - 8))
+            : Math.max(8, Math.min(x, window.innerWidth - width - 8))
+        const top = Math.max(8, Math.min(y, window.innerHeight - height - 8))
+        setPlacement({ left, top })
+      }, [align, x, y])
+
       useEffect(() => {
         // A press anywhere outside the menu dismisses it. A press on a menu trigger
         // is left to that trigger: its click handler decides whether to close (same
@@ -897,10 +1020,10 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
           const target = event.target
           if (menu !== null && menu !== undefined && target instanceof Node && menu.contains(target)) return
           if (target instanceof Element && target.closest('[data-dsg-menu-trigger]') !== null) return
-          onClose()
+          closeRef.current()
         }
         const onKeyDown = (event) => {
-          if (event.key === 'Escape') onClose()
+          if (event.key === 'Escape') closeRef.current()
         }
         document.addEventListener('mousedown', onPointerDown)
         document.addEventListener('keydown', onKeyDown)
@@ -910,7 +1033,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
           document.removeEventListener('mousedown', onPointerDown)
           document.removeEventListener('keydown', onKeyDown)
         }
-      }, [onClose])
+      }, [])
 
       /** Arrow-key navigation inside the menu, as the shipped menu supports. */
       const onKeyDown = (event) => {
@@ -934,13 +1057,14 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       const nodes = []
       for (const item of items) {
         if (item === null) continue
+        if (item.separatorBefore === true && nodes.length > 0) {
+          nodes.push(h('div', { key: `sep-${item.key}`, className: 'dsg-menuSeparator' }))
+        }
         if (item.heading === true) {
           nodes.push(h('div', { key: item.key, className: 'dsg-menuLabel' }, item.label))
           continue
         }
-        if (item.separatorBefore === true && nodes.length > 0) {
-          nodes.push(h('div', { key: `sep-${item.key}`, className: 'dsg-menuSeparator' }))
-        }
+        const checked = item.checked === true
         nodes.push(
           h(
             'button',
@@ -948,20 +1072,38 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
               key: item.key,
               type: 'button',
               role: item.checked === undefined ? 'menuitem' : 'menuitemradio',
-              'aria-checked': item.checked === undefined ? undefined : item.checked === true,
+              'aria-checked': item.checked === undefined ? undefined : checked,
               className: `dsg-menuItem${item.danger === true ? ' dsg-menuItemDanger' : ''}`,
               onClick: () => {
                 onClose()
                 item.run()
               },
             },
-            item.checked === true ? h('span', { className: 'dsg-menuItemIcon dsg-menuCheck' }, '✓') : item.icon === undefined ? null : h('span', { className: 'dsg-menuItemIcon' }, item.icon),
+            item.icon !== undefined || item.reserveIcon === true
+              ? h('span', { className: 'dsg-menuItemIcon', 'aria-hidden': true }, item.icon)
+              : null,
             h('span', { className: 'dsg-menuItemLabel' }, item.label),
             item.shortcut === undefined ? null : h('span', { className: 'dsg-menuShortcut' }, item.shortcut),
+            checked ? h(IconCheck, { className: 'dsg-menuCheck' }) : null,
           ),
         )
       }
-      return h('div', { ref: reference, className: 'dsg-menu', style: { left: x, top: y }, role: 'menu', onKeyDown }, nodes)
+      const className = `dsg-menu${dense === true ? ' dsg-menuDense' : ''}${listClassName === undefined ? '' : ` ${listClassName}`}`
+      return h(
+        'div',
+        {
+          ref: reference,
+          className,
+          style: {
+            left: placement === null ? x : placement.left,
+            top: placement === null ? y : placement.top,
+            transform: placement === null && align === 'end' ? 'translateX(-100%)' : undefined,
+          },
+          role: 'menu',
+          onKeyDown,
+        },
+        nodes,
+      )
     }
 
     /** Own error boundary: reports a render crash to the Host half and keeps the styles mounted. */
@@ -1599,10 +1741,16 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
         hideCard()
         // Native menus are viewport-fixed (portaled), so they are never clipped by
         // the sidebar's width; anchor to the trigger and clamp to the viewport.
+        // `align: 'end'` mirrors the shipped menu's `align="end"`: the menu's
+        // trailing edge lands on the trigger's trailing edge, so a menu opened from
+        // the header's right-hand icons stays inside the sidebar.
         const rect = event?.currentTarget?.getBoundingClientRect?.()
-        const anchorLeft = rect === undefined || rect === null ? (event?.clientX ?? 12) : rect.left
+        const alignEnd = descriptor.align === 'end'
+        const anchorX = rect === undefined || rect === null ? (event?.clientX ?? 12) : alignEnd ? rect.right : rect.left
         const anchorTop = rect === undefined || rect === null ? (event?.clientY ?? 12) : rect.bottom + 4
-        const left = Math.max(8, Math.min(anchorLeft, window.innerWidth - MENU_WIDTH - 8))
+        const left = alignEnd
+          ? Math.max(8, Math.min(anchorX, window.innerWidth - 8))
+          : Math.max(8, Math.min(anchorX, window.innerWidth - MENU_WIDTH - 8))
         const top = Math.max(8, Math.min(anchorTop, window.innerHeight - MENU_ESTIMATE - 8))
         const next = { ...descriptor, x: left, y: top }
         const toggle = event?.type === 'click'
@@ -1968,9 +2116,12 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
             run: () => setDialog({ kind: 'delete-group', groupId: menu.groupId, name: menu.groupName, count: menu.count }),
           })
         } else if (menu.kind === 'view') {
+          // Shipped view-options anatomy: label + icon rows, separators between the
+          // three sections, dense 30px rows and the check on the trailing edge.
           items.push({
             key: 'collapse',
             label: t('action.collapseAll'),
+            reserveIcon: true,
             run: () => {
               const next = {}
               for (const section of model.sections) next[section.workspaceId] = true
@@ -1984,49 +2135,68 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
           items.push({
             key: 'expand',
             label: t('action.expandAll'),
+            reserveIcon: true,
             run: () => {
               setCollapsedWorkspaces({})
               setCollapsedGroups({})
             },
           })
-          items.push({ key: 'group-heading', heading: true, label: t('menu.groupBy') })
+          items.push({ key: 'group-heading', heading: true, separatorBefore: true, label: t('menu.groupBy') })
           items.push({
             key: 'group-workspace',
             label: t('menu.groupBy.workspace'),
+            icon: h(IconFolder, {}),
             checked: groupBy === 'workspace',
             run: () => setGroupBy('workspace'),
           })
-          items.push({ key: 'group-tree', label: t('menu.groupBy.tree'), checked: groupBy === 'tree', run: () => setGroupBy('tree') })
-          items.push({ key: 'group-flat', label: t('menu.groupBy.flat'), checked: groupBy === 'flat', run: () => setGroupBy('flat') })
-          items.push({ key: 'order-heading', heading: true, label: t('menu.orderBy') })
+          items.push({
+            key: 'group-tree',
+            label: t('menu.groupBy.tree'),
+            icon: h(IconWorkspaceTree),
+            checked: groupBy === 'tree',
+            run: () => setGroupBy('tree'),
+          })
+          items.push({
+            key: 'group-flat',
+            label: t('menu.groupBy.flat'),
+            icon: h(IconFlatList),
+            checked: groupBy === 'flat',
+            run: () => setGroupBy('flat'),
+          })
+          items.push({ key: 'order-heading', heading: true, separatorBefore: true, label: t('menu.orderBy') })
           items.push({
             key: 'order-updated',
             label: t('menu.orderBy.updated'),
+            icon: h(IconClock),
             checked: orderBy === 'updated',
             run: () => setOrderBy('updated'),
           })
           items.push({
             key: 'order-manual',
             label: t('menu.orderBy.manual'),
+            icon: h(IconChevrons),
             checked: orderBy === 'manual',
             run: () => setOrderBy('manual'),
           })
-          items.push({ key: 'archived-heading', heading: true, label: t('menu.archivedFilter') })
+          items.push({ key: 'archived-heading', heading: true, separatorBefore: true, label: t('menu.archivedFilter') })
           items.push({
             key: 'archived-only',
             label: t('menu.archivedFilter.only'),
+            icon: h(IconArchiveCheck),
             checked: archivedFilter === 'only',
             run: () => setArchivedFilter('only'),
           })
           items.push({
             key: 'archived-show',
             label: t('menu.archivedFilter.show'),
+            icon: h(IconQueue),
             checked: archivedFilter === 'show',
             run: () => setArchivedFilter('show'),
           })
           items.push({
             key: 'archived-default',
             label: t('menu.archivedFilter.default'),
+            icon: h(IconArchiveOff),
             checked: archivedFilter === 'default',
             run: () => setArchivedFilter('default'),
           })
@@ -2102,7 +2272,15 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
             )
           }
         }
-        return h(Menu, { x: menu.x, y: menu.y, items, onClose: () => setMenu(null) })
+        return h(Menu, {
+          x: menu.x,
+          y: menu.y,
+          items,
+          align: menu.align,
+          dense: menu.dense,
+          listClassName: menu.listClassName,
+          onClose: () => setMenu(null),
+        })
       })()
 
       // Native dialog anatomy: fixed mask + centred panel, 16px/500 title, 34px field,
@@ -2721,7 +2899,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                 'aria-label': t('action.viewOptions'),
                 'data-tip': t('action.viewOptions'),
                 'data-dsg-menu-trigger': 'true',
-                onClick: (event) => placeMenu(event, { kind: 'view' }),
+                onClick: (event) => placeMenu(event, { kind: 'view', align: 'end', dense: true, listClassName: 'dsg-menuView' }),
               },
               h(IconSliders),
             ),
