@@ -21,6 +21,12 @@ export interface SessionRowLike {
   readonly id: string
   readonly blank?: boolean
   readonly running?: boolean
+  /** Running direct children, as the shipped row shows an ongoing state for them. */
+  readonly runningSubagentCount?: number
+  /** Pending interaction kind; any value is an attention-bearing row. */
+  readonly pendingInteraction?: string
+  /** Finished while not selected and not yet opened. */
+  readonly completed?: boolean
   readonly updatedAt?: number
 }
 
@@ -141,9 +147,10 @@ export function bucketSessions(input: BucketInput): Bucket[] {
       })
     }
   }
-  // The archive bucket only exists while it has something to show, so an empty
-  // workspace does not grow a permanent third header.
-  if (archived.length > 0) {
+  // The archive bucket only exists while it has something to show. The archived-only
+  // view is the exception: it is a dedicated screen, so its fixed bucket stays on
+  // screen even while empty (the renderer then shows the archived empty state).
+  if (archived.length > 0 || input.archivedFilter === 'only') {
     buckets.push({ key: 'archived', kind: 'archived', label: 'Archived', sessions: orderBucket(archived, input) })
   }
   return buckets

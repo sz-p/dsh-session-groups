@@ -11,15 +11,65 @@
  * References use README section names (line numbers drift) and `client.js` anchors
  * for the exact reference semantics.
  */
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-describe('renderer parity: bucket derivation (next: extract the tree overlay)', () => {
-  it.todo('renders the fixed Ungrouped bucket for every workspace, even before any custom group exists')
-  it.todo('renders the Archived bucket only while it has rows or the archived-only filter is active')
-  it.todo('marks the bucket holding the current session as active, so at most one group folder is highlighted')
-  it.todo('keeps the row count on a collapsed bucket instead of counting only mounted children')
-  it.todo('applies the per-bucket watermark: 5 collapsed rows, raised to the last attention row within 50')
-  it.todo('adds 5 rows per Show more click without the 50 cap, and resets on collapse')
+import { groupChildKey, deriveGroupChildren, toggleGroupWatermark, type GroupChildrenInput } from '../src/features/session-groups/render.ts'
+import type { SessionRowLike } from '../src/features/session-groups/bucket.ts'
+
+const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+
+const input = (overrides: Partial<GroupChildrenInput> = {}): GroupChildrenInput => ({
+  workspaceKey: 'w1',
+  sessionIds: ids,
+  rows: Object.fromEntries(ids.map((id, index) => [id, { id, updatedAt: 100 - index } satisfies SessionRowLike])),
+  archived: new Set<string>(),
+  pinned: [],
+  groups: [],
+  assignments: {},
+  orderBy: 'updated',
+  archivedFilter: 'show',
+  collapsedGroups: new Set<string>(),
+  ...overrides,
+})
+
+// The renderer parity promises below are implemented by `src/features/session-groups/
+// render.ts` and detailed case-by-case in `tests/render.spec.ts`. They stay here as the
+// user-visible contract the takeover browser must keep.
+describe('renderer parity: bucket derivation', () => {
+  it('renders the fixed Ungrouped bucket for every workspace, even before any custom group exists', () => {
+    expect(deriveGroupChildren(input()).map((child) => child.kind)).toEqual(['ungrouped'])
+  })
+
+  it('renders the Archived bucket only while it has rows or the archived-only filter is active', () => {
+    expect(deriveGroupChildren(input({ archived: new Set(['a']) })).some((child) => child.kind === 'archived')).toBe(true)
+    expect(deriveGroupChildren(input()).some((child) => child.kind === 'archived')).toBe(false)
+    expect(deriveGroupChildren(input({ archivedFilter: 'only' })).map((child) => child.kind)).toEqual(['archived'])
+  })
+
+  it('marks the bucket holding the current session as active, so at most one group folder is highlighted', () => {
+    const children = deriveGroupChildren(input({ currentSessionId: 'b' }))
+    expect(children.filter((child) => child.containsCurrent).map((child) => child.key)).toEqual([groupChildKey('w1', 'ungrouped')])
+  })
+
+  it('keeps the row count on a collapsed bucket instead of counting only mounted children', () => {
+    const key = groupChildKey('w1', 'ungrouped')
+    const children = deriveGroupChildren(input({ collapsedGroups: new Set([key]) }))
+    expect(children[0]).toMatchObject({ sessionCount: 7, expanded: false })
+    expect(children[0]?.sessions).toHaveLength(0)
+  })
+
+  it('applies the per-bucket watermark: 5 collapsed rows, raised to the last attention row within 50', () => {
+    const rows = Object.fromEntries(ids.map((id, index) => [id, { id, updatedAt: 100 - index } satisfies SessionRowLike]))
+    const children = deriveGroupChildren(input({ rows: { ...rows, g: { id: 'g', updatedAt: 1, running: true } } }))
+    expect(children[0]?.watermark).toBe(7)
+    expect(children[0]?.sessions).toHaveLength(7)
+  })
+
+  it('adds 5 rows per Show more click without the 50 cap, and resets on collapse', () => {
+    expect(toggleGroupWatermark(50, 30)).toBe(55)
+    expect(toggleGroupWatermark(55, 3)).toBe(Number.POSITIVE_INFINITY)
+    expect(toggleGroupWatermark(Number.POSITIVE_INFINITY, 0)).toBeNull()
+  })
 })
 
 describe('renderer parity: drag to group (next: group-row drop zone)', () => {
