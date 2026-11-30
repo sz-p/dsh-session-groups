@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Group-row popover and inline name editor.
  *
  * Deliberately a plugin-owned menu rather than a `contextMenus` registration: the
@@ -28,7 +28,9 @@ const CSS_TEXT = `
 .dsg-confirmDanger{background:var(--dsw-alias-bg-error,rgba(255,107,107,.16));color:var(--dsw-alias-label-error,#ff6b6b)}
 .dsg-confirmCancel{background:transparent;color:var(--dsw-alias-label-secondary,rgba(255,255,255,.7))}
 .dsg-confirmCancel:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08))}
-.dsg-groupCount{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-variant-numeric:tabular-nums}
+.dsg-groupRow{height:32px}
+.dsg-groupCount{font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-variant-numeric:tabular-nums}
+.dsg-groupRow:hover .dsg-groupCount{display:none}
 .dsg-groupRow.dsg-dropActive{background-color:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));outline:1px solid var(--dsw-alias-border-secondary,rgba(255,255,255,.18));outline-offset:-1px}
 `
 

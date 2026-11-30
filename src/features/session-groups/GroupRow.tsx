@@ -152,8 +152,10 @@ export function SessionGroupRow({
         <span className={css.projectText}>
           <span className={css.title}>{label}</span>
         </span>
+        {/* The count stays visible at rest (the reference row's `meta` cell) and
+            yields to the hover action strip, like the shipped project row does. */}
+        {count === 0 ? null : <span className="dsg-groupCount">{count}</span>}
         <span className={css.rowActions}>
-          {count === 0 ? null : <span className="dsg-groupCount">{count}</span>}
           {onNewSession === undefined ? null : (
             <button
               type="button"

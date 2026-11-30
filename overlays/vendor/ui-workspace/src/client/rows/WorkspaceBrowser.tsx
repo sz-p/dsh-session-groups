@@ -14,7 +14,7 @@
  * are slot entries with their own behavior, so this component threads no
  * action callbacks and hosts no action surface.
  */
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import clsx from 'clsx'
 import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
 import {
@@ -349,14 +349,10 @@ function SessionTree({
   // A plus click starts a session in that workspace; the new blank is filed into the
   // clicked bucket as soon as the session list carries it.
   const pendingBucketCreate = useRef<{ workspaceId: WorkspaceId; groupId: string | null } | null>(null)
-  // [session-groups] The group derivation in tree.ts reads the plugin's group document
-  // synchronously, so this subtree must repaint when that document changes — including
-  // a change made by another window through the Host route.
-  const [, setGroupDocumentRevision] = useState(0)
-  useEffect(
-    () => sessionGroupsStore.subscribe(() => { setGroupDocumentRevision(value => value + 1) }),
-    [],
-  )
+  // [session-groups] The group derivation in tree.ts reads the plugin's document
+  // synchronously, so this subtree subscribes and includes the snapshot in the
+  // derivation's memo inputs — otherwise a group edit would repaint stale children.
+  const groupDocument = useSyncExternalStore(sessionGroupsStore.subscribe, sessionGroupsStore.getSnapshot)
   // Transient drag marker state; the selected mode owns the resulting order.
   const [drag, setDrag] = useState<DragState | null>(null)
   const sessionDropCommitted = useRef(false)
@@ -399,7 +395,7 @@ function SessionTree({
       collapsedBuckets: [...collapsedBuckets],
       groupWatermarks,
     }),
-    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds, collapsedBuckets, groupWatermarks],
+    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds, collapsedBuckets, groupWatermarks, groupDocument],
   )
   // [session-groups] File a plus-click's fresh (or reused) blank into the clicked
   // bucket. The Host still owns workspace membership; this only writes the assignment.
