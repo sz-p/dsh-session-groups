@@ -42,6 +42,7 @@ import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
 // shipped project-row markup, and the store feeds the derivation in tree.ts.
 import { SessionGroupRow } from '@session-groups/GroupRow.tsx'
 import { sessionGroupsStore } from '@session-groups/store.ts'
+import { GROUP_WATERMARK_BASE, dropGroupWatermark, toggleGroupWatermark } from '@session-groups/render.ts'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
@@ -338,6 +339,13 @@ function SessionTree({
   const [storedWatermarks, setStoredWatermarks] = useState<Readonly<Record<string, number>>>({})
   // Advances on user-driven watermark changes so AnimatedRows settles them; automatic raises animate.
   const [watermarkMotionKey, setWatermarkMotionKey] = useState(0)
+  // [session-groups] Bucket layer state: group folders are open until the user folds
+  // them (the reference client's rule), and an explicit watermark records Show more.
+  const [collapsedBuckets, setCollapsedBuckets] = useState<ReadonlySet<string>>(() => new Set())
+  const [groupWatermarks, setGroupWatermarks] = useState<Readonly<Record<string, number>>>({})
+  // A plus click starts a session in that workspace; the new blank is filed into the
+  // clicked bucket as soon as the session list carries it.
+  const pendingBucketCreate = useRef<{ workspaceId: WorkspaceId; groupId: string | null } | null>(null)
   // [session-groups] The group derivation in tree.ts reads the plugin's group document
   // synchronously, so this subtree must repaint when that document changes — including
   // a change made by another window through the Host route.
@@ -385,9 +393,34 @@ function SessionTree({
     () => deriveGroups(list, workspaces, rowState, statuses, {
       expandedGroups,
       ungroupedOrder: ungroupedSessionIds,
+      collapsedBuckets: [...collapsedBuckets],
+      groupWatermarks,
     }),
-    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds],
+    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds, collapsedBuckets, groupWatermarks],
   )
+  // [session-groups] File a plus-click's fresh (or reused) blank into the clicked
+  // bucket. The Host still owns workspace membership; this only writes the assignment.
+  useEffect(() => {
+    const pending = pendingBucketCreate.current
+    if (pending === null) return
+    const workspace = workspaces.find(item => item.workspaceId === pending.workspaceId)
+    if (workspace === undefined) {
+      pendingBucketCreate.current = null
+      return
+    }
+    // The row startSession opens is the current blank; archived blanks are never
+    // candidates (the shipped new-session flow skips them too).
+    const candidate = current !== undefined
+      && workspace.sessionIds.includes(current)
+      && list.byId[current]?.blank === true
+      && !rowState.archivedSessionIds.includes(current)
+      ? current
+      : workspace.sessionIds.find(id => list.byId[id]?.blank === true
+        && !rowState.archivedSessionIds.includes(id))
+    if (candidate === undefined) return
+    pendingBucketCreate.current = null
+    void sessionGroupsStore.assign([candidate], pending.groupId)
+  }, [current, list, rowState.archivedSessionIds, workspaces])
   useEffect(() => {
     for (let key = revealGroup; key !== undefined; key = parents.get(key)) {
       if (groupExpansion[key] === false || (key === revealGroup && groupExpansion[key] !== true)) {
@@ -589,67 +622,133 @@ function SessionTree({
             {childRows}
           </div>
         )}
-        {/* [session-groups] A workspace that the user has organized renders its buckets
-            instead of the flat session list, so a session is never drawn twice. Bucket
-            sessions reuse the shipped SessionNodeItem with drag disabled: filing rows
-            into groups is the group layer's own gesture, not the flat reorder. */}
-        {group.children !== undefined && group.children.length > 0 && group.children.map(child => (
-          <div role="group" key={child.key}>
-            <SessionGroupRow
-              bucket={{
-                key: child.key,
-                kind: child.key.endsWith(':archived') ? 'archived' : child.key.endsWith(':ungrouped') ? 'ungrouped' : 'custom',
-                label: child.label,
-                groupId: child.key,
-                sessions: child.sessions,
-              }}
-              collapsed={!child.expanded}
-              containsCurrent={child.containsCurrent}
-              reorderable={false}
-              groupId={child.key.slice(child.key.indexOf(':') + 1)}
-              indent={(depth + 1) * 12}
-              onToggle={() => { setGroupExpanded(child.key, !child.expanded) }}
-              onAction={(action, name) => {
-                const id = child.key.slice(child.key.indexOf(':') + 1)
-                const ws = group.workspaceId
-                if (ws === undefined) return
-                if (action === 'create') { void sessionGroupsStore.create(ws, name ?? '新建分组'); return }
-                if (action === 'rename') { void sessionGroupsStore.rename(id, name ?? child.label); return }
-                if (action === 'delete') { void sessionGroupsStore.remove(id); return }
-                // Reorder by swapping within this workspace's own ordered group ids.
-                const ordered = sessionGroupsStore.getSnapshot().state.groups
-                  .filter(entry => entry.workspaceId === ws)
-                  .slice()
-                  .sort((left, right) => left.order - right.order)
-                const at = ordered.findIndex(entry => entry.id === id)
-                const to = action === 'move-up' ? at - 1 : at + 1
-                if (at < 0 || to < 0 || to >= ordered.length) return
-                const ids = ordered.map(entry => entry.id)
-                const [moved] = ids.splice(at, 1)
-                ids.splice(to, 0, moved)
-                void sessionGroupsStore.reorder(ws, ids)
-              }}
-              t={t}
-            />
-            {child.expanded && child.sessions.map(node => (
-              <SessionNodeItem
-                key={node.id}
-                node={node}
-                currentId={current}
-                now={now}
-                onOpen={open}
-                onRenameRequest={onSessionRenameRequest}
-                renderSlot={renderSlot}
-                openSessionMenu={openSessionMenu} useContextMenu={useContextMenu}
-                useContextMenuTarget={useContextMenuTarget}
-                drag={{ start: () => {}, active: false, marker: null, hover: () => {}, drop: () => {}, end: () => {} }}
-                home={home}
-                useSessionAccess={useSessionAccess}
+        {/* [session-groups] Every real workspace renders its buckets instead of the
+            flat session list, so a session is never drawn twice. Bucket rows reuse the
+            shipped SessionNodeItem; the group layer owns folding, the per-bucket
+            watermark, and filing a dragged row into a bucket. */}
+        {group.expanded && group.children !== undefined && group.children.map(child => {
+          const kind = child.groupKind ?? 'custom'
+          const groupId = child.groupId
+          const bucketIndent = (depth + 1) * 12
+          const bucketKey = child.key
+          const bucketSessions = child.sessions
+          const hidden = child.hiddenCount ?? 0
+          const expandedFully = child.watermark === Number.POSITIVE_INFINITY
+          return (
+            <div
+              role="group"
+              key={bucketKey}
+              style={{ '--dsh-workspace-indent': `${bucketIndent}px` } as CSSProperties}
+            >
+              <SessionGroupRow
+                bucket={{
+                  key: bucketKey,
+                  kind,
+                  label: child.label,
+                  ...(groupId === undefined ? {} : { groupId }),
+                  sessions: bucketSessions,
+                }}
+                count={child.sessionCount}
+                collapsed={!child.expanded}
+                containsCurrent={child.containsCurrent}
+                reorderable={false}
+                groupId={groupId}
+                indent={bucketIndent}
+                onToggle={() => {
+                  if (child.expanded) {
+                    setGroupWatermarks(marks => dropGroupWatermark(marks, bucketKey))
+                  }
+                  setCollapsedBuckets((current) => {
+                    const next = new Set(current)
+                    if (next.has(bucketKey)) next.delete(bucketKey)
+                    else next.add(bucketKey)
+                    return next
+                  })
+                }}
+                onNewSession={kind === 'archived' || group.workspaceId === undefined
+                  ? undefined
+                  : () => {
+                    pendingBucketCreate.current = {
+                      workspaceId: group.workspaceId as WorkspaceId,
+                      groupId: kind === 'ungrouped' ? null : groupId ?? null,
+                    }
+                    startSession(group.workspaceId)
+                  }}
+                onDropSession={kind === 'archived' || group.workspaceId === undefined
+                  ? undefined
+                  : (sessionId) => {
+                    // Cross-workspace filing would contradict the Host, which assigns
+                    // a session to the workspace of its cwd. `owningGroupKey` is that
+                    // membership, so a foreign id is simply refused.
+                    if (owningGroupKey(workspaces, sessionId as SessionId) !== group.key) return
+                    void sessionGroupsStore.assign(
+                      [sessionId],
+                      kind === 'ungrouped' ? null : groupId ?? null,
+                    )
+                  }}
+                onAction={kind === 'archived' || group.workspaceId === undefined
+                  ? undefined
+                  : (action, name) => {
+                    const workspaceId = group.workspaceId as WorkspaceId
+                    if (action === 'create') { void sessionGroupsStore.create(workspaceId, name ?? '新建分组'); return }
+                    if (groupId === undefined) return
+                    if (action === 'rename') { void sessionGroupsStore.rename(groupId, name ?? child.label); return }
+                    if (action === 'delete') { void sessionGroupsStore.remove(groupId); return }
+                    // Reorder by moving within this workspace's own ordered group ids.
+                    const ordered = sessionGroupsStore.getSnapshot().state.groups
+                      .filter(entry => entry.workspaceId === workspaceId)
+                      .slice()
+                      .sort((left, right) => left.order - right.order)
+                    const at = ordered.findIndex(entry => entry.id === groupId)
+                    const to = action === 'move-up' ? at - 1 : at + 1
+                    if (at < 0 || to < 0 || to >= ordered.length) return
+                    const ids = ordered.map(entry => entry.id)
+                    const [moved] = ids.splice(at, 1)
+                    ids.splice(to, 0, moved)
+                    void sessionGroupsStore.reorder(workspaceId, ids)
+                  }}
                 t={t}
               />
-            ))}
-          </div>
-        ))}
+              {child.expanded && bucketSessions.map(node => (
+                <SessionNodeItem
+                  key={node.id}
+                  node={node}
+                  currentId={current}
+                  now={now}
+                  onOpen={open}
+                  onRenameRequest={onSessionRenameRequest}
+                  renderSlot={renderSlot}
+                  openSessionMenu={openSessionMenu} useContextMenu={useContextMenu}
+                  useContextMenuTarget={useContextMenuTarget}
+                  // The row must stay draggable so its drag carries the session id to
+                  // the bucket drop zones; reordering inside the bucket is not offered.
+                  drag={{ start: () => {}, active: false, marker: null, hover: () => {}, drop: () => {}, end: () => {} }}
+                  home={home}
+                  useSessionAccess={useSessionAccess}
+                  t={t}
+                />
+              ))}
+              {child.expanded && (hidden > 0 || expandedFully) && (
+                <button
+                  type="button"
+                  className={css.sessionOverflowButton}
+                  style={{ '--dsh-workspace-indent': `${bucketIndent}px` } as CSSProperties}
+                  onClick={() => {
+                    const next = toggleGroupWatermark(child.watermark ?? GROUP_WATERMARK_BASE, hidden)
+                    setGroupWatermarks(marks => next === null
+                      ? dropGroupWatermark(marks, bucketKey)
+                      : { ...marks, [bucketKey]: next })
+                    setWatermarkMotionKey(key => key + 1)
+                  }}
+                >
+                  {expandedFully || hidden === 0
+                    ? t('sessions.collapse')
+                    : t('sessions.expand', { n: hidden })}
+                </button>
+              )}
+            </div>
+          )
+        })}
         {(group.children === undefined || group.children.length === 0) && sessions.map((node) => {
         // Session drag never leaves its browser-local account, and pinned
         // rows reorder only within their leading pinned block.

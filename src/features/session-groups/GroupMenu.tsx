@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Group-row popover and inline name editor.
  *
  * Deliberately a plugin-owned menu rather than a `contextMenus` registration: the
@@ -28,10 +28,12 @@ const CSS_TEXT = `
 .dsg-confirmDanger{background:var(--dsw-alias-bg-error,rgba(255,107,107,.16));color:var(--dsw-alias-label-error,#ff6b6b)}
 .dsg-confirmCancel{background:transparent;color:var(--dsw-alias-label-secondary,rgba(255,255,255,.7))}
 .dsg-confirmCancel:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08))}
+.dsg-groupCount{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-variant-numeric:tabular-nums}
+.dsg-groupRow.dsg-dropActive{background-color:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));outline:1px solid var(--dsw-alias-border-secondary,rgba(255,255,255,.18));outline-offset:-1px}
 `
 
 /** Inject the popover stylesheet once, tagged like the shipped CSS pipeline does. */
-function ensureStyles(): void {
+export function ensureGroupStyles(): void {
   if (typeof document === 'undefined') return
   const id = 'dsg-group-menu'
   if (document.querySelector(`style[data-plugin-css="${id}"]`) !== null) return
@@ -49,7 +51,7 @@ export function GroupMenu({ actions, position, onPick, onDismiss }: {
   readonly onPick: (action: GroupMenuAction) => void
   readonly onDismiss: () => void
 }): unknown {
-  ensureStyles()
+  ensureGroupStyles()
   return (
     <>
       <div className="dsg-menuBackdrop" onClick={onDismiss} onContextMenu={(event: { preventDefault: () => void }) => { event.preventDefault(); onDismiss() }} />
@@ -78,7 +80,7 @@ export function GroupNameEditor({ initial, indent, onCommit, onCancel }: {
   readonly onCommit: (name: string) => void
   readonly onCancel: () => void
 }): unknown {
-  ensureStyles()
+  ensureGroupStyles()
   const [draft, setDraft] = useState(initial)
   return (
     <div className="dsg-nameEditor" style={{ '--dsg-indent': `${indent}px` } as Record<string, string>}>
@@ -86,7 +88,7 @@ export function GroupNameEditor({ initial, indent, onCommit, onCancel }: {
         className="dsg-nameInput"
         autoFocus
         value={draft}
-        aria-label="分组名称"
+        aria-label="鍒嗙粍鍚嶇О"
         onChange={(event: { target: { value: string } }) => { setDraft(event.target.value) }}
         onKeyDown={(event: { key: string; stopPropagation: () => void; preventDefault: () => void }) => {
           event.stopPropagation()

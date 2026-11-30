@@ -85,14 +85,22 @@ export interface GroupNode {
   sessions: readonly SessionNode[]
   /**
    * [session-groups] Nested session-group buckets of this workspace, produced from
-   * the plugin-owned group document (see `@session-groups/bucket.ts`). Absent means
-   * "no group layer here", which is what the shipped derivation returns, so a browser
-   * that ignores this field renders exactly as before.
-   *
-   * The field exists before it is consumed: the derivation is extended first, the
-   * renderer second, so either half can be reverted on its own.
+   * the plugin-owned group document (see `@session-groups/render.ts`). Absent means
+   * "no group layer here" (the host-level Ungrouped bucket), which is what the
+   * shipped derivation returns, so a browser that ignores this field renders
+   * exactly as before.
    */
   children?: readonly GroupNode[]
+  /** [session-groups] Bucket kind of a child node; absent on workspace nodes. */
+  groupKind?: 'ungrouped' | 'custom' | 'archived'
+  /** [session-groups] Stored custom-group id; absent on the fixed buckets. */
+  groupId?: string
+  /** [session-groups] Dictionary key a fixed bucket localizes through. */
+  groupLabelKey?: 'group.ungrouped' | 'row.archived'
+  /** [session-groups] Rows the child's watermark hides. */
+  hiddenCount?: number
+  /** [session-groups] Watermark applied to the child (`Infinity` when all shown). */
+  watermark?: number
 }
 
 /** One flat search row combining list metadata with an optional content match. */
@@ -123,6 +131,10 @@ export interface TreeView {
   expandedGroups: readonly string[]
   /** Browser-local order for Sessions without a backing Workspace account. */
   ungroupedOrder?: readonly string[]
+  /** [session-groups] Folded bucket keys (`${workspaceKey}::${bucketKey}`). */
+  collapsedBuckets?: readonly string[]
+  /** [session-groups] Explicit per-bucket watermarks raised by Show more. */
+  groupWatermarks?: Readonly<Record<string, number>>
 }
 
 interface Group {
@@ -465,35 +477,38 @@ export function deriveGroups(
         ? sectionMembers(g.sessions, pinned, archived)
           .map(session => sessionNode(session, list, statuses, pinned, archived))
         : [],
-      children: groupChildren(g, rowState, list, statuses, pinned, archived, expandedGroups),
+      children: groupChildren(g, rowState, list, statuses, pinned, archived, view, current),
     })
   }
   return groups
 }
 
 // [session-groups] Imports are hoisted, so they may sit next to the code they serve.
-import { bucketSessions } from '@session-groups/bucket.ts'
+import { deriveGroupChildren } from '@session-groups/render.ts'
 import { sessionGroupsStore } from '@session-groups/store.ts'
 
 /**
  * [session-groups] One workspace's session-group buckets as nested group nodes.
  *
- * Returns undefined when the workspace has no custom groups, which keeps the shipped
- * shape (and therefore the shipped rendering) for every workspace the user has not
- * organized. Bucket sessions are mapped back to their original summaries and rendered
- * by the same `sessionNode` the flat list uses, so a nested row carries exactly the
- * state dot, pin marker, running ring and archive grey the flat row carries.
+ * Every real workspace yields the fixed Ungrouped bucket (plus its custom groups and
+ * the Archived bucket when it has rows), so the group layer is always on screen and a
+ * session can always be filed. The host-level Ungrouped bucket (`workspaceId ===
+ * undefined`, sessions with no Workspace at all) returns undefined: it is already the
+ * loose-session list and has no groups of its own.
  *
- * The view's order mode and archive filter are literals here because the renderer
- * does not consume `children` yet; wiring them from `rowState` is part of the renderer
- * step, together with subscribing to the store so a group edit repaints.
+ * Bucket rows are mapped back to the same `SessionNode` the flat list uses, so a
+ * nested row carries exactly the state dot, pin marker, running ring and archive grey
+ * the shipped row carries. Folding, the current-session highlight and the per-bucket
+ * watermark come from `@session-groups/render.ts`, which vitest covers directly.
  * @param g - the workspace group being derived.
+ * @param rowState - registry-global pin/archive state and archive filter.
  * @param list - session list state, for `sessionNode`.
  * @param statuses - session statuses, for `sessionNode`.
  * @param pinned - the registry-global pin set.
  * @param archived - the registry-global archive set.
- * @param expandedGroups - locally expanded group keys.
- * @returns nested bucket nodes, or undefined when the workspace has no custom groups.
+ * @param view - bucket folding and explicit watermarks.
+ * @param current - the selected session, if any.
+ * @returns nested bucket nodes, or undefined for the host-level Ungrouped bucket.
  */
 function groupChildren(
   g: Group,
@@ -502,46 +517,51 @@ function groupChildren(
   statuses: SessionStatuses,
   pinned: ReadonlySet<SessionId>,
   archived: ReadonlySet<SessionId>,
-  expandedGroups: ReadonlySet<string>,
+  view: TreeView,
+  current: SessionId | undefined,
 ): GroupNode[] | undefined {
   if (g.workspaceId === undefined) return undefined
   const state = sessionGroupsStore.getSnapshot().state
   const groups = state.groups.filter(group => group.workspaceId === g.workspaceId)
-  if (groups.length === 0) return undefined
-  const byId = new Map(g.sessions.map(session => [session.id, session]))
-  const buckets = bucketSessions({
+  const nodes = new Map(
+    g.sessions.map(session => [session.id, sessionNode(session, list, statuses, pinned, archived)]),
+  )
+  const children = deriveGroupChildren({
+    workspaceKey: g.key,
     sessionIds: g.sessions.map(session => session.id),
-    rows: Object.fromEntries(g.sessions.map(session => [session.id, { id: session.id, updatedAt: session.updatedAt }])),
+    rows: Object.fromEntries(nodes),
     archived,
     pinned: [...pinned],
     groups,
     assignments: state.assignments,
     // The incoming session order already reflects the view's order mode (the browser
-    // orders the flat list before deriving), so the buckets must preserve it rather
-    // than re-sorting. The archive filter, by contrast, is a genuine view choice.
+    // orders the flat list before deriving), so the buckets preserve it rather than
+    // re-sorting; the archive filter remains a genuine view choice.
     orderBy: 'manual',
     archivedFilter: rowState.archivedFilter,
+    collapsedGroups: new Set(view.collapsedBuckets ?? []),
+    watermarks: view.groupWatermarks,
+    currentSessionId: current,
   })
-  return buckets.map((bucket) => {
-    const key = `${g.key}:${bucket.key}`
-    const expanded = expandedGroups.has(key)
-    return {
-      key,
-      workspaceId: g.workspaceId,
-      cwd: g.cwd,
-      createdAt: g.createdAt,
-      label: bucket.label,
-      sessionCount: bucket.sessions.length,
-      expanded,
-      containsCurrent: false,
-      sessions: expanded
-        ? bucket.sessions.flatMap((row) => {
-          const original = byId.get(row.id)
-          return original === undefined ? [] : [sessionNode(original, list, statuses, pinned, archived)]
-        })
-        : [],
-    }
-  })
+  return children.map(child => ({
+    key: child.key,
+    workspaceId: g.workspaceId,
+    cwd: g.cwd,
+    createdAt: g.createdAt,
+    label: child.label,
+    sessionCount: child.sessionCount,
+    expanded: child.expanded,
+    containsCurrent: child.containsCurrent,
+    sessions: child.sessions.flatMap((row) => {
+      const node = nodes.get(row.id)
+      return node === undefined ? [] : [node]
+    }),
+    groupKind: child.kind,
+    ...(child.groupId === undefined ? {} : { groupId: child.groupId }),
+    ...(child.localeKey === undefined ? {} : { groupLabelKey: child.localeKey }),
+    hiddenCount: child.hiddenCount,
+    watermark: child.watermark,
+  }))
 }
 
 /**
