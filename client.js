@@ -17,7 +17,7 @@
  * cluster, the shipped icon paths, and theme tokens only.
  */
 window.__ModuleLoader__.load({
-  id: '@sz-p/dsh-session-groups',
+  id: '@psz/dsh-session-groups',
   factory(require) {
     const React = require('react')
     const { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } = React

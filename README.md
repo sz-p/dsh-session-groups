@@ -36,10 +36,10 @@
 
 要求：DSH Desktop `0.2.2-rc.x`（`engines.dsh` 为 `>=0.2.2-rc.1 <0.3.0`，已在 `0.2.2-rc.5` 实机验证）。开发 / 构建另需 Node.js 22+ 与 pnpm。
 
-在 DSH Web 的 **Plugins** 页面 → **Add plugin** → 输入包名 `@sz-p/dsh-session-groups`，安装并启用后重启 DSH。也可以直接用 CLI：
+在 DSH Web 的 **Plugins** 页面 → **Add plugin** → 输入包名 `@psz/dsh-session-groups`，安装并启用后重启 DSH。也可以直接用 CLI：
 
 ```powershell
-dsh plugin --profile desktop add @sz-p/dsh-session-groups
+dsh plugin --profile desktop add @psz/dsh-session-groups
 # host 侧改动需要重启 DSH，仅重载页面不够
 ```
 
@@ -53,7 +53,7 @@ dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
 卸载后官方侧栏立即恢复，分组数据保留在 `<DSH_HOME>/dsh-session-groups/`：
 
 ```powershell
-dsh plugin --profile desktop remove @sz-p/dsh-session-groups
+dsh plugin --profile desktop remove @psz/dsh-session-groups
 ```
 
 > **接管式安装**：`cordis.patch.yml` 停用官方的 `ui-workspace` 行，由本插件接管该包原有的全部注册（浏览区域及其 5 个子槽位、行操作、弹窗、toast、右键菜单、`uiWorkspace` 服务与字典）。也就是说它**替换整个侧栏浏览区域**，而不是在旁边加几行。想回到「官方侧栏 + 少量注入」的形态，可切到 `feature` 回退模式（见[开发](#开发)）。

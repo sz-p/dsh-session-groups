@@ -27,7 +27,7 @@
 
 本次已处理（2026-11-30）：
 
-1. 包名改为 `@sz-p/dsh-session-groups`，删除 `"private": true`，重建 `lib/client.js`。
+1. 包名改为 `@psz/dsh-session-groups`，删除 `"private": true`，重建 `lib/client.js`。
 2. 补齐 npm/GitHub 元数据：`repository`、`homepage`、`bugs`、`keywords`、`author`、`publishConfig`、`packageManager`、`prepublishOnly`。
 3. `tools/live-check.mjs` 的 npmrc 回退改为公共 registry；内网主机名已从全部提交历史清除（`git filter-repo --replace-text`）并强推 Gitee。
 4. 新增 `.gitattributes`（LF + `vendor/** linguist-vendored`）。
@@ -49,7 +49,7 @@
 
 **为什么必须改**：`@local` 是本地占位 scope，npm 不认；`private: true` 会直接阻止 `npm publish`。同时不要用无 scope 的 `dsh-session-groups`——已被别人占用。
 
-**选名**：`@sz-p/dsh-session-groups`（公共 registry 未占用）。如果 npm 登录后的用户名不是 `sz-p`，把 scope 换成你的 npm 用户名或组织名；scope 必须与 npm 账号一致，否则发布报 403。
+**选名**：`@psz/dsh-session-groups`（公共 registry 未占用）。如果 npm 登录后的用户名不是 `psz`，把 scope 换成你的 npm 用户名或组织名；scope 必须与 npm 账号一致，否则发布报 403。
 
 **所有需要同步替换的位置**（`@local/dsh-session-groups` 共 9 处手写 + 1 处生成）：
 
@@ -70,7 +70,7 @@
 
 ```powershell
 $old = '@local/dsh-session-groups'
-$new = '@sz-p/dsh-session-groups'      # 换成你的 scope
+$new = '@psz/dsh-session-groups'      # 换成你的 scope
 $files = @(
   'package.json','cordis.patch.yml','tools/build.mjs','index.js',
   'tests/bundle.spec.ts','tools/live-check.mjs','client.js',
@@ -96,7 +96,7 @@ node node_modules/vitest/vitest.mjs run
 
 ```powershell
 dsh plugin --profile desktop remove @local/dsh-session-groups
-dsh plugin --profile desktop add "@sz-p/dsh-session-groups"     # 发布后
+dsh plugin --profile desktop add "@psz/dsh-session-groups"     # 发布后
 # 或发布前继续用源码： dsh plugin --profile desktop add "link:<本仓库绝对路径>"
 ```
 
@@ -111,7 +111,7 @@ dsh plugin --profile desktop add "@sz-p/dsh-session-groups"     # 发布后
 
 ```json
 {
-  "name": "@sz-p/dsh-session-groups",
+  "name": "@psz/dsh-session-groups",
   "version": "0.3.0",
   "description": "Session groups under every workspace in the DeepSeek Harness sidebar, with fixed Ungrouped and Archived buckets.",
   "license": "MIT",
@@ -210,9 +210,9 @@ git commit -m "chore: 统一 LF 换行并标注 vendor 为第三方代码"
 
 ```powershell
 # 方式 A（推荐）：Plugins > Add plugin，输入包名
-#   @sz-p/dsh-session-groups
+#   @psz/dsh-session-groups
 # 方式 B：CLI
-dsh plugin --profile desktop add @sz-p/dsh-session-groups
+dsh plugin --profile desktop add @psz/dsh-session-groups
 
 # 从源码开发
 git clone https://github.com/sz-p/dsh-session-groups.git
@@ -222,7 +222,7 @@ dsh plugin --profile desktop add "link:<本仓库绝对路径>"
 卸载：
 
 ```powershell
-dsh plugin --profile desktop remove @sz-p/dsh-session-groups
+dsh plugin --profile desktop remove @psz/dsh-session-groups
 ```
 
 同时：
@@ -424,12 +424,12 @@ npm publish --registry=https://registry.npmjs.org/ --access public
 ### 3.4 发布后验证
 
 ```powershell
-npm view '@sz-p/dsh-session-groups' version dist.tarball dist.integrity
-npm view '@sz-p/dsh-session-groups' --json | ConvertFrom-Json | Select-Object name,version,license,repository,keywords
+npm view '@psz/dsh-session-groups' version dist.tarball dist.integrity
+npm view '@psz/dsh-session-groups' --json | ConvertFrom-Json | Select-Object name,version,license,repository,keywords
 ```
 
 - npmjs.com 页面：README 渲染、LICENSE、provenance 徽章、版本时间正确。
-- 在本机 Plugins → Add plugin 输入 `@sz-p/dsh-session-groups`，安装后侧栏出现分组；卸载后恢复官方侧栏。
+- 在本机 Plugins → Add plugin 输入 `@psz/dsh-session-groups`，安装后侧栏出现分组；卸载后恢复官方侧栏。
 - 用另一个干净 profile（如 `--profile web`）安装，确认不依赖本机源码链接。
 - GitHub Release 用 `v0.3.0` tag，正文取 `CHANGELOG.md`。
 
@@ -447,7 +447,7 @@ npm view '@sz-p/dsh-session-groups' --json | ConvertFrom-Json | Select-Object na
 
 > 要求 DSH Desktop `0.2.2-rc.x`（`engines.dsh` = `>=0.2.2-rc.1 <0.3.0`，已在 `0.2.2-rc.5` 实机验证）。
 >
-> 1. 打开 DSH Web 的 **Plugins** 页面 → **Add plugin** → 输入 `@sz-p/dsh-session-groups` → 安装并启用。
+> 1. 打开 DSH Web 的 **Plugins** 页面 → **Add plugin** → 输入 `@psz/dsh-session-groups` → 安装并启用。
 > 2. 重启 DSH（host 侧改动需要重启，刷新页面不够）。
 > 3. 侧栏每个工作区下出现「未分组 / 自定义分组 / 已归档」。
 >
@@ -504,6 +504,6 @@ git push origin v0.3.0
 - [ ] `git grep '@local/dsh-session-groups' -- ':!docs/RELEASE.md'` 为空（测试夹具是 `@local/dsh-seat-probe`，不受影响）
 - [ ] `pnpm release` 全绿；`npm pack --dry-run` 清单正确
 - [ ] GitHub 仓库可访问、CI 绿、LICENSE 识别为 MIT、README 渲染正常
-- [ ] `npm view '@sz-p/dsh-session-groups' version` 返回 `0.3.0`
+- [ ] `npm view '@psz/dsh-session-groups' version` 返回 `0.3.0`
 - [ ] 干净 profile 通过 Plugins 安装成功，重启后侧栏出现分组；卸载后恢复
 - [ ] `git status` 干净（含 `.gitattributes` 归一化后）

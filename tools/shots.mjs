@@ -259,7 +259,7 @@ function registerBundle() {
   const manifestPath = join(PROFILE, 'package.json')
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const bundles = manifest.dsh?.profile?.bundles ?? []
-  if (!bundles.includes('@sz-p/dsh-session-groups')) bundles.push('@sz-p/dsh-session-groups')
+  if (!bundles.includes('@psz/dsh-session-groups')) bundles.push('@psz/dsh-session-groups')
   manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
 }

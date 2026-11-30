@@ -233,7 +233,7 @@ export function apply(ctx) {
         } catch (error) {
           return { value: { error: String(error?.message ?? error) } }
         }
-        const needle = '@sz-p/dsh-session-groups'
+        const needle = '@psz/dsh-session-groups'
         const index = text.indexOf(needle)
         return {
           value: {

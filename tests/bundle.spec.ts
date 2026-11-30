@@ -75,7 +75,7 @@ function loadBundle(): { id: string; module: LoadedModule } {
 describe('lib/client.js loader artifact', () => {
   it('evaluates as a loader closure factory and exports apply/inject', () => {
     const { id, module: loaded } = loadBundle()
-    expect(id).toBe('@sz-p/dsh-session-groups')
+    expect(id).toBe('@psz/dsh-session-groups')
     expect(typeof loaded.apply).toBe('function')
     expect(loaded.inject).toEqual(expect.arrayContaining(['slots', 'sessions', 'workspaces', 'locale']))
     expect(loaded.inject).not.toContain('@deepseek-ai/dsh-client-ui-workspace')

@@ -1,5 +1,5 @@
 {
-  "name": "@sz-p/dsh-session-groups",
+  "name": "@psz/dsh-session-groups",
   "version": "0.3.0",
   "type": "module",
   "description": "Session groups under every workspace in the Harness sidebar, with fixed Ungrouped and Archived buckets.",

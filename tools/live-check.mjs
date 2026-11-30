@@ -219,7 +219,7 @@ function registerBundles() {
   const manifestPath = join(PROFILE, 'package.json')
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const bundles = manifest.dsh?.profile?.bundles ?? []
-  for (const name of ['@sz-p/dsh-session-groups', '@local/dsh-seat-probe']) {
+  for (const name of ['@psz/dsh-session-groups', '@local/dsh-seat-probe']) {
     if (!bundles.includes(name)) bundles.push(name)
   }
   manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }
