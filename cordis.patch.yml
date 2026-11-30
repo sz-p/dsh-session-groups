@@ -1,19 +1,22 @@
 # Session groups bundle patch.
 #
-# Two activation modes are supported, both verified:
+# Active mode: takeover. This bundle IS the shipped browser, so the upstream
+# `ui-workspace` row is disabled below and every registration that row used to make
+# (region and its five child slots, row actions, dialogs, toasts, context menus, the
+# `uiWorkspace` service, the dictionaries) comes from this bundle's build of
+# `vendor/ui-workspace` plus `overlays/`.
 #
-# 1. Feature mode (current): the shipped `ui-workspace` row stays enabled and
-#    provides the browsing services, row actions, dialogs, toasts, context menus,
-#    dictionaries and the `uiWorkspace` service; this bundle occupies the region at
-#    priority -1 with the hand-written client (`client.js`).
-# 2. Takeover mode: add the `disabled: true` override for `ui-workspace` below and
-#    point `exports["./client"]` at `./lib/client.js` (the build of the vendored
-#    browser). This bundle then owns every registration the shipped row used to make.
-#    Note: `dsh.client.inject` must not name the disabled row — `tools/check.mjs`
-#    enforces that, because a dependency on a disabled row breaks client-graph
-#    ordering and other packages lose their slot kits.
+# Fallback mode (feature): remove the `disabled` override, point
+# `exports["./client"]` at `./client.js` (or run `node tools/mode.mjs feature`), and
+# restart the host. The shipped browser returns and the hand-written client occupies
+# the region at priority -1.
 #
-# Reverting either mode: remove this bundle (or disable the row) and restart the host.
+# `dsh.client.inject` must never name the disabled row — `tools/check.mjs` enforces
+# that, because a dependency on a disabled row breaks client-graph ordering and other
+# packages lose their slot kits.
+- id: ui-workspace
+  name: '@deepseek-ai/dsh-client-ui-workspace'
+  disabled: true
 - insert:
     - id: session-groups
       name: '@local/dsh-session-groups'

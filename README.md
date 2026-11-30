@@ -15,6 +15,15 @@
 
 除这两个之外的分组都可以**新建 / 重命名 / 删除 / 排序**；删除分组只清除归属，组内会话回到「未分组」，不会被删除。
 
+## 迭代基线（2026-11-30，第 2 版）
+
+默认客户端已从手写 `client.js` 切换为**上游源码构建**：
+
+- `vendor/ui-workspace` 是上游 tag `dsh-v0.2.2-rc.1` 的逐字节拷贝（见 `vendor/PROVENANCE.md`）；
+- `overlays/vendor/ui-workspace/**` 只放"官方文件需要的那几行改动"（分组树的 children 字段、渲染区的分组行、归档首击、归档默认显示）；
+- `src/features/session-groups/**` 承载全部可测的纯逻辑：`bucket`（桶推导）、`render`（折叠/计数/当前桶/水位线）、`drag`（拖入决策）、`new-session`（加号归组）、`menu`（动作集）、`state`/`store`（宿主路由与订阅）；
+- 默认入口 `exports["./client"]` → `lib/client.js`；`client.js` 仅作为 feature 模式回退参考保留。
+
 ## 行为要点
 
 - **新会话默认进「未分组」**：插件只在用户显式移动时写入归属，"没有记录"就等于未分组，所以新建会话不需要插件做任何事。
@@ -39,7 +48,7 @@
 - **图标**使用官方 sprite 里的同一份路径数据（folder-close / triangle-right-fill / ellipsis-outline / plus-outline / search-outline / close-fill / archive-outline / pin-fill），`stroke-width:1`、`currentColor` 着色，尺寸与官方调用点一致（文件夹 16、箭头 14、行内按钮 24）。
 - **状态点**复刻官方 `StateDot`：10×10 盒子 + `inset:20%` 实心圆；运行中改用 14×14 的旋转环（轨道 25% 透明度 + 动画弧）。
 - **颜色**只引用 `--dsw-*` 主题 token（含 `--dsw-menu-surface-fill`、`--dsw-menu-backdrop-filter`、`--dsw-elevation-prominent`、`--ds-ease-in-out`），因此跟随明暗主题与主题切换。
-- 官方那套样式是运行时注入的 CSS-in-JS（类名带哈希前缀），本插件**不引用**它的类名，而是把规则以 `dsg-` 前缀写进自己的样式表，宿主升级换哈希也不受影响。
+- 官方那套样式是运行时注入的 CSS-in-JS（类名带哈希前缀）。接管构建**直接复用**官方同一份 CSS Module 与行结构（文件夹行、会话行、按钮槽位），因此度量天然一致；本插件只补充自己的 `dsg-` 前缀样式（分组计数、drop 高亮、分组菜单/内联编辑器/删除确认）。
 - 官方同款细节也一并复刻：悬停时"时间/置顶 → 操作按钮"的切换、归档行标题变 `--dsw-alias-label-caption`、标题省略号截断、搜索框 28px→32px 的展开动画、空态（24px 图标 + 13px 文案、`margin-top:80px`）、以及 `prefers-reduced-motion` 与触屏字号覆盖。
 - **悬停信息卡按官方 HoverCard 原语复刻**：`position:fixed`、**固定宽 244px**、`padding:12px 16px`、`border-radius:var(--dsw-radius-lg)`、背景 `var(--dsw-hovercard-bg,#2C2C2E)`、`box-shadow:var(--dsw-shadow-lv3)`；内容为纵向 `gap:8px`，标题 14px/20px `#fff`，路径 12px/16px `#cfd3d6`（`word-break:break-all`），时间 12px/16px `#cfd3d6`（用 `time.ago` 模板，即「3分钟前」而非行内的「3分钟」），状态行 12px/20px `#adb2b8`。会话卡显示 标题/路径/相对时间/状态，工作区卡显示 标题/路径/**绝对创建时间**（`创建于 2026年11月3日 09:37`）。
 - **默认工作区名称沿用官方方案**：存储标题等于 `default-workspace` 时，界面显示字典里的 `workspace.defaultName`（「默认工作区」/ Default workspace）；重命名弹窗以**显示名**作为初值，并沿用官方规则**拒绝未修改的提交**（所以不会把数据库里的 `default-workspace` 真的改成这四个字）。时间与空标题文案也按官方字典核对过：`session.new`=新会话、`session.untitled`=未命名、`time.ago`=「{t}前」、`date.ymd`=「{y}年{m}月{d}日」。
@@ -62,7 +71,8 @@
 
 ## 实现方式
 
-- **客户端半边**接管官方 `sidebar.workspaces` 槽位：注册时使用 `priority: -1`（官方占用者是默认的 0，同优先级再注册会抛错，低者渲染）。插件被卸载或停用时，这条注册随 `ctx.effect` 释放，**官方侧栏自动回来**。
+- **客户端半边基于原始仓库构建**：`vendor/ui-workspace` 是上游 `@deepseek-ai/dsh-client-ui-workspace@0.2.2-rc.1` 的逐字节拷贝，分组层通过 `overlays/` 覆盖其中的文件、再加上 `src/features/session-groups/**` 的纯逻辑与组件实现。默认入口是构建产物 `lib/client.js`；`cordis.patch.yml` 停用官方 `ui-workspace` 行，由本插件接管该包原有的全部注册（浏览区域及 5 个子槽位、行操作、弹窗、toast、右键菜单、`uiWorkspace` 服务与字典）。
+- **可回退**：运行 `node tools/mode.mjs feature` 并把 `exports["./client"]` 指回 `./client.js`、删掉补丁里的 `ui-workspace` disable，即可恢复"官方侧栏 + 手写客户端"的旧模式；停用/卸载插件也会让官方侧栏自动回来。
 - **宿主半边**只做两件事：把分组定义与归属写进一个 sidecar 文件，以及通过插件自有的 HTTP 前缀把它提供给浏览器。会话归属、归档、新建会话等写操作全部走宿主自己的服务（`uiWorkspace` / `workspaces`），插件不碰宿主的存储。
 
 数据文件（单一 sidecar，可直接备份）：
@@ -104,9 +114,10 @@ dsh plugin --profile desktop remove @local/dsh-session-groups
 ## 开发与测试
 
 ```powershell
-pnpm test        # vitest：分组推导 / 浏览器数据层 / 宿主 API 契约
-pnpm check       # 清单、产物、overlay、vendor 校验和
-pnpm bundle      # 重建 lib/client.js（takeover 产物）
+pnpm test        # vitest：分组推导 / 渲染模型 / 拖拽决策 / 浏览器数据层 / 宿主 API 契约
+pnpm check       # 清单、产物、overlay、vendor 校验和、inject 与 disable 冲突
+pnpm bundle      # 重建 lib/client.js（= 默认入口；vendor + overlays + src 的构建）
+node tools/mode.mjs status   # 当前入口与官方行应有的状态
 ```
 
 工程结构、两种客户端模式（feature / takeover）与构建模型见 [docs/ENGINEERING.md](docs/ENGINEERING.md)；

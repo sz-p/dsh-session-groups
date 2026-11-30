@@ -12,16 +12,29 @@ src/features/session-groups/
   state.ts                   Host-route client (revision-guarded writes)
   store.ts                   Observable store for useSyncExternalStore
   bucket.ts                  Pure group derivation for one workspace
-  GroupRow.tsx               Session-group header row (shipped markup + classes)
+  render.ts                  Pure renderer model: keys, labels, fold count,
+                             current bucket, per-bucket watermark / Show more
+  drag.ts                    Pure drop decision (custom / Ungrouped / refusals)
+  new-session.ts             Which blank a group's plus files
+  menu.ts                    Group-row action set and name-draft rule
+  GroupRow.tsx               Session-group header (shipped row markup + drop zone)
+  GroupMenu.tsx              Popover, inline name editor, delete confirmation
 vendor/                      Pristine copy of upstream sources (see PROVENANCE.md)
-overlays/                    Optional per-file replacements applied at build time
+overlays/                    Per-file replacements applied at build time
+  vendor/ui-workspace/src/client/tree.ts             bucket children in deriveGroups
+  vendor/ui-workspace/src/client/rows/WorkspaceBrowser.tsx  group rows + fold/watermark
+  vendor/ui-workspace/src/client/rows/Rows.tsx        archived row wording
+  vendor/ui-workspace/src/client/navigation.ts        keep an archived open
+  vendor/ui-workspace/src/client/stores.ts            Archived shown as a group
 tools/build.mjs              Build: pristine tree + overlays -> lib/client.js
 tools/check.mjs              Self-check (manifest, artifact, patch, vendor hashes)
-tests/                       vitest specs: bucket derivation, group popover, data layer, Host API
+tests/                       vitest specs: bucket/render/drag/new-session/menu,
+                             data layer, Host API, parity contract
 vitest.config.ts             Test scope (`tests/` only; worktree copies excluded)
 docs/UPSTREAM.md             Verified upstream tag/commit baseline for the iteration
 docs/SESSIONS.md             Digest of the project's DSH sessions and their lessons
 docs/TEST-PLAN.md            Behaviour-to-test matrix and the ordered parity backlog
+client.js                    Feature-mode fallback (hand-written client)
 ```
 
 ## Commands
@@ -123,27 +136,37 @@ plugin_manager set_plugin include:session-groups false   # then true
 Pass criteria: `tools/check.mjs` green, vitest green, the region occupant reports
 `active: true`, and no new crash appears in `.client-error`.
 
-## Remaining work: the rendering integration
+## Group layer wiring (as built)
 
-The test contracts and the ordered backlog live in `docs/TEST-PLAN.md`; the shipped
-browser already renders a **recursive** tree, which makes this far smaller than a
-rewrite:
+The shipped browser already renders a recursive tree, so the group layer is a small,
+reviewable set of overlays plus pure modules, not a second renderer:
 
 | Location | Role |
 |---|---|
-| `overlays/vendor/ui-workspace/src/client/tree.ts` | `deriveGroups(...)` builds `GroupNode[]`; `GroupNode.kind` distinguishes workspace / virtual ungrouped / … This is where the session-group buckets belong (use `bucket.ts`). |
-| `WorkspaceBrowser.tsx:373` | `deriveGroups(list, workspaces, rowState, statuses, {...})` — the derivation call site. |
-| `WorkspaceBrowser.tsx:387, 426, 477` | `group.sessions` and `watermarkRows(group.sessions, …)` — per-group rows and the watermark. |
-| `WorkspaceBrowser.tsx:554` | `<ProjectRowItem …>` — the folder header row; a session group can reuse it directly. |
-| `WorkspaceBrowser.tsx:612, 746` | `<SessionNodeItem …>` — session rows, reusable unchanged. |
-| `WorkspaceBrowser.tsx:659` | `rootGroups.map(group => renderGroup(group, 0))` — recursion with a depth argument, i.e. nesting is already supported. |
-| `Rows.tsx:257` | `ProjectRowItem` / `ProjectRow` markup that `GroupRow.tsx` mirrors. |
+| `overlays/vendor/ui-workspace/src/client/tree.ts` | `groupChildren(...)` calls `deriveGroupChildren` from `@session-groups/render.ts` for every real workspace and maps bucket rows back to the shipped `SessionNode`. |
+| `WorkspaceBrowser.tsx` (overlay) | `SessionTree` owns bucket fold state and explicit watermarks, renders `SessionGroupRow` + shipped `SessionNodeItem`s, the Show more button, the per-bucket drop zone and the new-session plus. The group document is read through `useSyncExternalStore` and is a memo input. |
+| `src/features/session-groups/render.ts` | Fixed buckets, labels/dictionary keys, total counts, current-bucket highlight, per-bucket watermark (`5`, auto-raise to the last attention row within `50`), `+5` Show more / reveal-all / fold reset. |
+| `src/features/session-groups/drag.ts` | `resolveSessionDrop`: custom and Ungrouped accept; Archived target, cross-workspace drop, archived row and a custom target without an id are refused. |
+| `src/features/session-groups/new-session.ts` | Picks the blank a group's `+` should file (current blank first, archived blanks never). |
+| `WorkspaceBrowser.tsx` group actions | Create/rename/reorder/delete go through `sessionGroupsStore`; delete asks first and returns its sessions to Ungrouped. |
+| `overlays/.../stores.ts` | Initial `archivedFilter: 'show'`, so the fixed Archived bucket is on screen by default like the reference client. |
 
-Still to do:
+### Rules this step added
 
-1. Extend the derivation so each workspace yields its buckets (labels from the locale,
-   archive bucket last, ungrouped first) — expected to be a single overlay file.
-2. Register `groups.*` dictionary keys through the shipped `ctx.locale.register(NS, …)`
-   (no upstream file change needed).
-3. Group CRUD + drag-to-group: menus over `store.ts` (`create/rename/remove/reorder/assign`).
-4. Keep `tools/check.mjs`, vitest and the verification loop green at every step.
+1. **Reading an external store inside a memo requires that store in the memo inputs.**
+   The first wiring subscribed with a state bump but left the memo dependencies
+   unchanged, so group edits repainted the tree with stale children. The fix uses
+   `useSyncExternalStore` and puts its snapshot in `deriveGroups`' dependency list.
+2. **A group row reuses the shipped project row, including its 32px height override
+   and the "count at rest, actions on hover" split.** Do not re-create row markup: the
+   folder/chevron slots are what align a session title with its group title.
+3. **Drop targets live on the group header, not on the session rows.** The shipped row
+   already puts the session id in `dataTransfer` (`text/plain`); the group row reads it
+   and refuses anything it does not own.
+
+### Remaining runtime verification
+
+The four `todo` entries in `tests/parity.spec.ts` need the running Harness: archived
+first click (reference-count race), foreign row seats, the scrolling contract, and
+keyboard/menu navigation. `docs/STATUS.md` lists the exact acceptance steps.
+

@@ -12,22 +12,26 @@
 ## 运行方式
 
 ```powershell
-pnpm test                 # vitest，当前 51 passed + 19 todo
+pnpm test                 # vitest，当前 99 passed + 4 todo
 node tools/check.mjs      # 清单 / 产物 / overlay / vendor 校验和
-node tools/build.mjs      # 重建 lib/client.js（takeover 产物）
+node tools/build.mjs      # 重建 lib/client.js（默认入口）
 ```
 
 `pnpm test` 与 `check` 都不需要运行中的 Harness，也不写 `~/.dsh`（Host 测试用临时 `DSH_HOME`）。
 
-## 当前覆盖（51 项）
+## 当前覆盖（99 项）
 
 | 文件 | 覆盖对象 | 用例 | 说明 |
 |---|---|---|---|
+| `tests/bundle.spec.ts` | `lib/client.js` | 1 | 在 Node VM + 装载器桩中实际求值产物：loader id、`apply`/`inject`、外部依赖只有官方 5 个、inject 不含被停用的 `ui-workspace` |
 | `tests/bucket.spec.ts` | `src/features/session-groups/bucket.ts` | 21 | 分组推导的纯逻辑：固定桶/自定义桶/归档桶、三种归档过滤、置顶与两种排序、跨工作区归属、空工作区、水位线与 50 上限、空白行不计数 |
+| `tests/render.spec.ts` | `render.ts` | 17 | 渲染模型：工作区作用域键、字典键、折叠计数、当前桶唯一高亮、按桶水位线/自动抬升/Show more(+5、全展开、折叠重置)、行注意判定 |
+| `tests/drag.spec.ts` | `drag.ts` + `bucket.ts` | 7 | 拖入决策：自定义组/未分组接受；归档目标、跨工作区、归档会话、缺组 id 拒绝；归档保留归属并在取消归档后回组 |
+| `tests/new-session.spec.ts` | `new-session.ts` + `menu.ts` | 8 | 加号归组：优先当前空白、跳过归档空白、无空白时等待；每类桶的加号与动作集 |
 | `tests/store.spec.ts` | `state.ts` + `store.ts` | 11 | Host 路由调用（端点、请求体、`{ok,value}` 信封）、revision 冲突后的采纳、快照稳定性、订阅/退订、失败读的 error 相位 |
 | `tests/host.spec.ts` | `index.js`（Host 半边） | 14 | 真实 `apply` + 假 `webServer`：sidecar 持久化/损坏隔离、命名规则（保留名/重复/长度/控制字符）、revision 守卫、增删改序、assign/prune、回环与同源校验、诊断端点 |
-| `tests/menu.spec.ts` | `src/features/session-groups/menu.ts` | 5 | 分组行的动作集合：未分组只有新建、自定义有重命名/上下移/删除、已归档为空；名称草稿 trim 与空草稿取消 |
-| `tests/parity.spec.ts` | 待迁入 takeover 的行为 | 19 todo | 见下节 |
+| `tests/menu.spec.ts` | `menu.ts` | 5 | 分组行的动作集合：未分组只有新建、自定义有重命名/上下移/删除、已归档为空；名称草稿 trim 与空草稿取消 |
+| `tests/parity.spec.ts` | 用户可见契约 | 19 | 渲染/拖拽/分组行 15 条已转正；剩余 4 条仍是 todo（见下节） |
 
 ## 行为 → 验证矩阵
 
@@ -44,29 +48,29 @@ node tools/build.mjs      # 重建 lib/client.js（takeover 产物）
 | 被删工作区/失效会话的归属要清理 | `host`：`prune` |
 | 排序：置顶优先，最近置顶在前；其余按 `updatedAt` 或手动顺序 | `bucket`：置顶分区、manual/updated、时间相同回落到 Host 顺序 |
 | 归档过滤三态 | `bucket`：default/show/only |
-| 水位线 5、关注行抬升、上限 50 | `bucket`：`requiredWatermark` / `watermarkRows` |
+| 水位线 5、关注行抬升、上限 50 | `bucket` / `render`：自动抬升与 `requiredWatermark` / `watermarkRows` |
+| 固定「未分组」对每个工作区都在 | `render`：无自定义组也返回 ungrouped；空工作区仍有表头 |
+| 折叠桶计数用总数 | `render`：`sessionCount` 与 `sessions` 分离 |
+| 当前会话所在桶高亮且只有一个 | `render`：`containsCurrent` 只命中一个桶 |
+| 按桶水位线、Show more +5/全展开/折叠重置 | `render`：`toggleGroupWatermark` / `dropGroupWatermark` |
+| 拖入自定义组 / 拖回未分组 | `drag`：`resolveSessionDrop` 返回 `{accept,groupId}` |
+| 归档桶不可拖入、跨工作区拒绝 | `drag`：三种 refusal |
+| 归档会话直接打开且保持打开 | `navigation.ts` overlay（运行时回归；见下节 todo） |
+| 加号在分组工作区新建会话并归组 | `new-session`：`pickCreatedBlank`；`menu`：`supportsNewSession` |
 | 数据文件位置与格式 | `host`：`<DSH_HOME>/dsh-session-groups/groups.v1.json`，`unit` 字段 |
 | 诊断端点 `client/ping` / `client/error` | `host`：写 `.client-ping-*` / `.client-error` |
 
-### 待自动化（按实现顺序）
+### 仍为 todo（需要 Harness 运行时或浏览器）
 
-1. **渲染层桶推导**（`overlays/.../tree.ts` 的 `groupChildren` → 抽成纯函数）
-   - 每个工作区都渲染固定「未分组」（README「行为要点」开头）——当前只在存在自定义分组时返回 `children`。
-   - 折叠桶的计数必须用总数，不能用已挂载子行数（参考 `client.js` 分组行的 `dsg-meta` 渲染）。
-   - 含当前会话的桶要高亮（README「层级高亮规则两级一致」）——当前硬编码 `containsCurrent: false`。
-   - 每个桶独立水位线（README「行为要点」与「收尾版」第 6 条）——当前桶内全量渲染。
-2. **拖入分组**（`GroupRow` 增加 drop zone）
-   - 拖到自定义分组 = `assign`；拖到「未分组」= `assign(null)`（`client.js` 的 `onDrop` 分支）。
-   - 「已归档」不可作为目标（`client.js` 的 `droppable` 计算）。
-   - 跨工作区必须拒绝（README「不能跨工作区移动」）：归属按 `cwd` 由宿主决定，客户端不得写入别的工作区分组。
-3. **分组行操作**
-   - 分组行的聊天加号：在该分组所属工作区新建会话并归组（README「分组行」一条）。
-   - 菜单项按桶类型区分（README「行为要点」与「有意的偏离」）；删除确认文案。
-   - `group.archived` 等字典键需要本插件注册（上游只有 `group.ungrouped`）。
-4. **必须存活的官方行为**（takeover 后回归）
-   - 已归档会话首次点击保持打开（session `b849d568` 的修复）。
-   - `sidebar.session.row.leading/trailing/hover` 上的外部条目（定时任务时钟、forge 标记）。
-   - 滚动结构（README「滚动结构」）、键盘焦点与菜单导航。
+`tests/parity.spec.ts` 的 4 条 todo 都属于"接管后必须存活的官方行为"，单测无法覆盖：
+
+1. 已归档会话首次点击保持打开（`b849d568` 的修复，依赖宿主导航与引用计数）。
+2. `sidebar.session.row.leading/trailing/hover` 上的外部条目（定时任务时钟、forge 标记）。
+3. 滚动结构：面板根节点是唯一滚动容器、表头 sticky（官方外壳 `overflow:hidden`）。
+4. 键盘焦点与菜单方向键导航（官方 Menu 原语）。
+
+验证方式：重载插件行后检查 `<DSH_HOME>/dsh-session-groups/.client-error` 无新 `render:` 行，
+并用真实页面做一次归档首击/拖拽/滚动的目视回归。
 
 ## 测试基建缺口
 

@@ -5,17 +5,19 @@
  *   node tools/mode.mjs feature    hand-written client (checkpoint A)
  *   node tools/mode.mjs takeover   vendored build with the group layer (checkpoint D)
  *
- * Only the manifest is changed; the Harness re-reads `exports["./client"]` when the
- * plugin row restarts. The mode also decides whether the shipped `ui-workspace` row
- * must stay enabled:
+ * Two files change together, because the mode also decides whether the shipped
+ * `ui-workspace` row must stay enabled:
  *
- * - feature  : the shipped row stays ENABLED and provides the browsing services while
- *              our client occupies the region at priority -1.
- * - takeover : the shipped row must be DISABLED, because the vendored apply registers
- *              everything the shipped row used to (two registrations at the same
- *              priority would collide).
+ * - feature  : `exports["./client"]` → `./client.js`, and the shipped row stays
+ *              ENABLED (it provides the browsing services while our client occupies
+ *              the region at priority -1).
+ * - takeover : `exports["./client"]` → `./lib/client.js`, and the shipped row is
+ *              DISABLED in the bundle patch (the vendored apply registers everything
+ *              the shipped row used to; two registrations at the same priority
+ *              collide).
  *
- * After switching, restart the plugin row (disable, then enable) in the Harness.
+ * The Harness re-reads both when the plugin row restarts. After switching, restart
+ * the plugin row (disable, then enable).
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -23,22 +25,36 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MANIFEST = join(ROOT, 'package.json')
+const PATCH = join(ROOT, 'cordis.patch.yml')
 
-/** Target client entry per mode. */
+/** Target client entry and shipped-row posture per mode. */
 const MODES = {
   feature: { client: './client.js', shippedRow: 'enabled' },
   takeover: { client: './lib/client.js', shippedRow: 'disabled' },
 }
 
+/** The disable entry this tool adds for takeover mode. */
+const DISABLE = "- id: ui-workspace\n  name: '@deepseek-ai/dsh-client-ui-workspace'\n  disabled: true\n"
+/** The entry normally follows the explanatory header and precedes the insert list. */
+const INSERT = '- insert:'
+const DISABLED = /^- id: ui-workspace\n {2}name: '@deepseek-ai\/dsh-client-ui-workspace'\n {2}disabled: true\n/m
+
 const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'))
+const patch = await readFile(PATCH, 'utf8')
 const active = manifest.exports?.['./client']
 const requested = process.argv[2] ?? 'status'
+const shippedDisabled = DISABLED.test(patch)
 
 if (requested === 'status') {
   const mode = Object.entries(MODES).find(([, value]) => value.client === active)?.[0] ?? 'unknown'
   console.log(`active client: ${String(active)}  (mode: ${mode})`)
-  console.log(`shipped ui-workspace row must be ${MODES[mode]?.shippedRow ?? 'unknown'}`)
-  process.exit(0)
+  console.log(`shipped ui-workspace row is ${shippedDisabled ? 'disabled' : 'enabled'} in cordis.patch.yml`)
+  const expected = mode === 'unknown' ? undefined : MODES[mode].shippedRow
+  if (expected !== undefined && (expected === 'disabled') !== shippedDisabled) {
+    console.log(`MISMATCH: ${mode} mode expects the shipped row to be ${expected}`)
+    process.exitCode = 1
+  }
+  process.exit(process.exitCode ?? 0)
 }
 
 const target = MODES[requested]
@@ -48,5 +64,19 @@ if (target === undefined) {
 }
 manifest.exports['./client'] = target.client
 await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+
+let nextPatch = patch
+if (target.shippedRow === 'disabled') {
+  if (!shippedDisabled) {
+    const at = patch.indexOf(INSERT)
+    if (at < 0) throw new Error('cordis.patch.yml has no `- insert:` entry to anchor the disable override')
+    nextPatch = `${patch.slice(0, at)}${DISABLE}${patch.slice(at)}`
+  }
+} else {
+  nextPatch = patch.replace(DISABLED, '')
+}
+if (nextPatch !== patch) await writeFile(PATCH, nextPatch, 'utf8')
+
 console.log(`client entry -> ${target.client}`)
-console.log(`next: ${target.shippedRow === 'enabled' ? 'enable' : 'disable'} the shipped "ui-workspace" row, then restart this plugin row`)
+console.log(`shipped ui-workspace row -> ${target.shippedRow}`)
+console.log('next: restart this plugin row (disable, then enable)')

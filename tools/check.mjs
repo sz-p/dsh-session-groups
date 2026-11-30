@@ -90,8 +90,8 @@ if (typeof clientEntry === 'string' && !(await exists(clientEntry))) fail(`clien
 ok(`manifest checked (client entry: ${String(clientEntry)})`)
 
 // 2. artifact shape -----------------------------------------------------------------
-// Every declared browser half is checked, not just the active one: the vendored build
-// is parked behind `./client.vendored` and must stay loadable and honest.
+// Every declared browser half is checked, not just the active one: the takeover build
+// is parked behind `./client.takeover` and must stay loadable and honest.
 const clientExports = Object.entries(manifest.exports ?? {}).filter(([key]) => key.startsWith('./client'))
 if (clientExports.length === 0) fail('no ./client export declared')
 for (const [key, target] of clientExports) {
@@ -133,6 +133,20 @@ for (const name of injects) {
   }
 }
 ok(`patch disables ${disabled.size} row(s); inject list checked against them`)
+
+// 3a. the active client entry and the shipped-row posture must agree -----------------
+// A takeover entry needs the shipped row off (two registrants would collide); the
+// hand-written client needs it on (it occupies the region at priority -1 while the
+// shipped row keeps providing the browsing services).
+const activeClient = manifest.exports?.['./client']
+const shippedDisabled = disabled.has('ui-workspace')
+if (activeClient === './lib/client.js' && !shippedDisabled) {
+  fail('exports["./client"] is the takeover build but cordis.patch.yml does not disable "ui-workspace"')
+}
+if (activeClient === './client.js' && shippedDisabled) {
+  fail('exports["./client"] is the hand-written client but cordis.patch.yml disables "ui-workspace" — feature mode needs the shipped browser')
+}
+ok(`active client (${String(activeClient)}) and shipped-row posture agree (${shippedDisabled ? 'disabled' : 'enabled'})`)
 
 // 3b. every overlay must replace a file that exists in the pristine vendored tree ---
 // An overlay whose target moved upstream would silently stop applying; the build would
