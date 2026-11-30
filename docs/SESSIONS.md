@@ -54,3 +54,27 @@
 - 渲染层与拖拽行为按 `docs/TEST-PLAN.md` 的顺序逐条从 `parity.spec.ts` 的 todo 转正；
 - 每条 UI 改动都要在真实页面回归（截图 + `.client-error`），不能只靠单测；
 - 不要把 `master` 的上游源码直接拷进 `vendor/`，先对齐运行版本（见 `docs/UPSTREAM.md`）。
+
+## 第 2 版迭代：基于原始仓库（2026-11-30）
+
+| 提交 | 内容 |
+|---|---|
+| `10b99dd` | 抽出 `render.ts`：桶键/标签/折叠计数/当前桶/按桶水位线与 Show more，17 项测试 |
+| `2662da9` | 接管浏览器按工作区渲染固定未分组桶 + 自定义桶 + 归档桶，折叠与水位线接线 |
+| `23f9649` | `drag.ts` 拖入决策，分组行 drop zone，跨工作区/归档目标/归档会话拒绝 |
+| `12abbd7` | `new-session.ts` 加号归组；`supportsNewSession`；分组行动作与标签转正 |
+| `bbae43e` | 分组文档改用 `useSyncExternalStore` 并进入派生依赖；计数常显、行高 32px；归档默认显示为分组 |
+| `f7dfb8c` | 默认入口切到 `lib/client.js`，补丁停用官方 `ui-workspace`；`mode.mjs`/`check.mjs` 双向守卫；产物 VM 冒烟测试 |
+| 本次 | 运行版本自动升级到 `0.2.2-rc.5`，`vendor/` 整体平移并三方合并两个 overlay |
+
+### 本轮验证方式
+
+除单测/自检/构建外，用**独立临时 DSH_HOME + 临时 web profile** 启动真实 Harness
+（端口 0，不影响用户桌面实例），再用无头 Chrome CDP 驱动真实页面：
+
+- 侧栏渲染出 `工作区 → 默认工作区 → 未分组(1) → 新会话`，无 console error / exception；
+- 菜单「新建分组」→ 输入名称 → Enter：分组行即时出现，sidecar 写入 `revision=1`；
+- 将会话拖到自定义分组：会话行移入该组、计数变为 1；
+- 折叠后会话行隐藏但计数保留，展开恢复；
+- 重命名即时生效；删除弹出确认文案，删除后会话回到未分组。
+

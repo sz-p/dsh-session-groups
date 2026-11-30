@@ -106,8 +106,12 @@ bundle) and restart the host. The early hand-written client is still on disk as
    is now a `tools/check.mjs` guard.
 3. **Verify with slot state, not error windows.** Client-graph reloads can produce
    transient errors that recover; a slot's `active` flag is the durable signal.
-4. **Match upstream's version.** Sources copied from `master` (`0.2.2-rc.2`) crashed on
-   this `0.2.2-rc.1` runtime. `vendor/PROVENANCE.md` records the exact tag and commit.
+4. **Match upstream's version.** Sources copied from `master` (`0.2.2-rc.2`) once
+   crashed on the then-running `0.2.2-rc.1` runtime. When the Desktop app auto-updated
+   to `0.2.2-rc.5`, `vendor/` was re-synced to that tag and the two overlays were
+   rebased by three-way merge (rc.5 removed `openSessionMenu`/`useRemoteAccess` in
+   favour of `renderFactorySlot` and added `useSectionScroller`). `vendor/PROVENANCE.md`
+   records the exact tag and commit.
 5. The host half must be restarted for `index.js` changes to take effect — a client
    reload does not reload the Host plugin.
 6. **An archived session must survive its own open.** The shipped navigation clears

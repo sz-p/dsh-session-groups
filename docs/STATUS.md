@@ -12,7 +12,7 @@ the work log: what is done, what is not, and how to verify either.
 | Client | `exports["./client"]` → `lib/client.js` (the build of the vendored browser + this plugin's group layer) |
 | Fallback | `node tools/mode.mjs feature` + remove the `ui-workspace` disable + restart: shipped browser with the hand-written `client.js` occupying the region |
 | Host | `index.js`: group sidecar (`<DSH_HOME>/dsh-session-groups/groups.v1.json`) + `/dsh-session-groups/api` routes |
-| Verified on | Harness `0.2.2-rc.1` (Desktop), vendored from tag `dsh-v0.2.2-rc.1` |
+| Verified on | Harness `0.2.2-rc.5` (Desktop), vendored from tag `dsh-v0.2.2-rc.5` |
 
 ## Done and verified
 
@@ -33,7 +33,7 @@ the work log: what is done, what is not, and how to verify either.
 | Group rows: shipped project-row markup/indent, count, plus, popover, delete confirm, drop zone | `SessionGroupRow`, build |
 | Archived default shown as a group (reference-client behaviour) | `overlays/.../stores.ts` (`archivedFilter: 'show'`) |
 | Archived first click kept open | vendored `navigation.ts` overlay (`allowArchivedOpen`) |
-| Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.1` = `66491b05…` |
+| Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.5` = `9c2670d3…` |
 | Project session history read and digested | `docs/SESSIONS.md` (14 sessions) |
 
 ## Not done

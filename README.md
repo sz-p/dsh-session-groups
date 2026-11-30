@@ -19,7 +19,7 @@
 
 默认客户端已从手写 `client.js` 切换为**上游源码构建**：
 
-- `vendor/ui-workspace` 是上游 tag `dsh-v0.2.2-rc.1` 的逐字节拷贝（见 `vendor/PROVENANCE.md`）；
+- `vendor/ui-workspace` 是上游 tag `dsh-v0.2.2-rc.5` 的逐字节拷贝（见 `vendor/PROVENANCE.md`）；
 - `overlays/vendor/ui-workspace/**` 只放"官方文件需要的那几行改动"（分组树的 children 字段、渲染区的分组行、归档首击、归档默认显示）；
 - `src/features/session-groups/**` 承载全部可测的纯逻辑：`bucket`（桶推导）、`render`（折叠/计数/当前桶/水位线）、`drag`（拖入决策）、`new-session`（加号归组）、`menu`（动作集）、`state`/`store`（宿主路由与订阅）；
 - 默认入口 `exports["./client"]` → `lib/client.js`；`client.js` 仅作为 feature 模式回退参考保留。
@@ -71,7 +71,7 @@
 
 ## 实现方式
 
-- **客户端半边基于原始仓库构建**：`vendor/ui-workspace` 是上游 `@deepseek-ai/dsh-client-ui-workspace@0.2.2-rc.1` 的逐字节拷贝，分组层通过 `overlays/` 覆盖其中的文件、再加上 `src/features/session-groups/**` 的纯逻辑与组件实现。默认入口是构建产物 `lib/client.js`；`cordis.patch.yml` 停用官方 `ui-workspace` 行，由本插件接管该包原有的全部注册（浏览区域及 5 个子槽位、行操作、弹窗、toast、右键菜单、`uiWorkspace` 服务与字典）。
+- **客户端半边基于原始仓库构建**：`vendor/ui-workspace` 是上游 `@deepseek-ai/dsh-client-ui-workspace@0.2.2-rc.5` 的逐字节拷贝，分组层通过 `overlays/` 覆盖其中的文件、再加上 `src/features/session-groups/**` 的纯逻辑与组件实现。默认入口是构建产物 `lib/client.js`；`cordis.patch.yml` 停用官方 `ui-workspace` 行，由本插件接管该包原有的全部注册（浏览区域及 5 个子槽位、行操作、弹窗、toast、右键菜单、`uiWorkspace` 服务与字典）。
 - **可回退**：运行 `node tools/mode.mjs feature` 并把 `exports["./client"]` 指回 `./client.js`、删掉补丁里的 `ui-workspace` disable，即可恢复"官方侧栏 + 手写客户端"的旧模式；停用/卸载插件也会让官方侧栏自动回来。
 - **宿主半边**只做两件事：把分组定义与归属写进一个 sidecar 文件，以及通过插件自有的 HTTP 前缀把它提供给浏览器。会话归属、归档、新建会话等写操作全部走宿主自己的服务（`uiWorkspace` / `workspaces`），插件不碰宿主的存储。
 
@@ -127,7 +127,7 @@ node tools/mode.mjs status   # 当前入口与官方行应有的状态
 
 ## 与官方的差异清单（第 1 版，已被文末「收尾版」取代）
 
-以下差异是按官方 bundle 源码逐条比对后得出的（截至 DSH 0.2.2-rc.1）。
+以下差异是按官方 bundle 源码逐条比对后得出的（截至 DSH 0.2.2-rc.5）。
 
 ### A. 槽位机制限制（子座位改由登记表渲染）
 
