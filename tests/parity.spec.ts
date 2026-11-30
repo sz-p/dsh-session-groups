@@ -1,12 +1,10 @@
 /**
- * Parity backlog for the takeover build.
+ * User-visible parity contract for the takeover build.
  *
- * These are the behaviours the README promises and the hand-written `client.js`
- * already implements, but the vendored renderer does not yet. They are `todo` rather
- * than failing assertions on purpose: the takeover build is parked behind
- * `exports["./client.takeover"]`, and shipping a permanently red suite would hide the
- * regressions the other specs are meant to catch. Each entry becomes a real test when
- * its step lands — the step order matches `docs/TEST-PLAN.md`.
+ * Every entry here is a real assertion over the pure modules the takeover renderer
+ * uses. The four behaviours that need a running Harness (archived first click, foreign
+ * row seats, the rc.5 scroller, keyboard/menu) were moved to `tools/live-check.mjs`
+ * (`pnpm live`), so this suite has no `todo` left.
  *
  * References use README section names (line numbers drift) and `client.js` anchors
  * for the exact reference semantics.
@@ -145,9 +143,14 @@ describe('renderer parity: group row affordances', () => {
   })
 })
 
-describe('renderer parity: shipped behaviours that must survive the takeover', () => {
-  it.todo('opens an archived session on the first click and keeps it open (session b849d568)')
-  it.todo('renders foreign row seats: schedule clock and forge worktree/change-request marks (session e2eda571)')
-  it.todo('keeps the panel root as the only scroller and pins the header (README scrolling section)')
-  it.todo('keeps keyboard focus and menu navigation working on the shipped row primitives')
-})
+// The four behaviours that used to be `it.todo` here need the real Harness (an
+// archived open, foreign row seats, the rc.5 section scroller, keyboard/modality), so
+// they live in `tools/live-check.mjs` / `pnpm live`:
+//
+//   - archived session opens on the first click and stays selected;
+//   - `sidebar.session.row.leading` entries from another plugin reach the shipped row
+//     (fixture: `tests/fixtures/seat-probe`);
+//   - the section scroller reaches the last workspace and keeps the header visible;
+//   - session rows keep keyboard focus and the shipped menu navigates with ArrowDown
+//     and closes with Escape.
+

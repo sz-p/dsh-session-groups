@@ -121,6 +121,7 @@ dsh plugin --profile desktop remove @local/dsh-session-groups
 pnpm test        # vitest：分组推导 / 渲染模型 / 拖拽决策 / 浏览器数据层 / 宿主 API 契约
 pnpm check       # 清单、产物、overlay、vendor 校验和、inject 与 disable 冲突
 pnpm bundle      # 重建 lib/client.js（= 默认入口；vendor + overlays + src 的构建）
+pnpm live        # 真实 Harness + 无头 Chrome：归档首击/外部行座位/滚动/键盘等 17 项
 node tools/mode.mjs status   # 当前入口与官方行应有的状态
 ```
 

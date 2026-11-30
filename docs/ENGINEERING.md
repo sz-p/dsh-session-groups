@@ -28,12 +28,14 @@ overlays/                    Per-file replacements applied at build time
   vendor/ui-workspace/src/client/stores.ts            Archived shown as a group
 tools/build.mjs              Build: pristine tree + overlays -> lib/client.js
 tools/check.mjs              Self-check (manifest, artifact, patch, vendor hashes)
+tools/live-check.mjs         Real Harness + headless Chrome regression (17 checks)
+tests/fixtures/seat-probe/   Fixture bundle contributing one row-seat marker
 tests/                       vitest specs: bucket/render/drag/new-session/menu,
                              data layer, Host API, parity contract
 vitest.config.ts             Test scope (`tests/` only; worktree copies excluded)
 docs/UPSTREAM.md             Verified upstream tag/commit baseline for the iteration
 docs/SESSIONS.md             Digest of the project's DSH sessions and their lessons
-docs/TEST-PLAN.md            Behaviour-to-test matrix and the ordered parity backlog
+docs/TEST-PLAN.md            Behaviour-to-test matrix and the live-check list
 client.js                    Feature-mode fallback (hand-written client)
 ```
 
@@ -43,6 +45,7 @@ client.js                    Feature-mode fallback (hand-written client)
 pnpm bundle                  # node tools/build.mjs -> lib/client.js
 pnpm check                   # node tools/check.mjs (self-check)
 pnpm test                    # vitest run (tests/ only; see vitest.config.ts)
+pnpm live                    # real Harness + headless Chrome (tools/live-check.mjs)
 pnpm release                 # bundle + check + test
 node tools/check.mjs --write # refresh vendor checksums after a re-sync
 ```
@@ -168,9 +171,35 @@ reviewable set of overlays plus pure modules, not a second renderer:
    already puts the session id in `dataTransfer` (`text/plain`); the group row reads it
    and refuses anything it does not own.
 
-### Remaining runtime verification
+### Live check (`pnpm live`)
 
-The four `todo` entries in `tests/parity.spec.ts` need the running Harness: archived
-first click (reference-count race), foreign row seats, the scrolling contract, and
-keyboard/menu navigation. `docs/STATUS.md` lists the exact acceptance steps.
+`tools/live-check.mjs` boots a throwaway Harness and drives a headless browser through
+the behaviours a unit test cannot see:
+
+1. it seeds a temporary `DSH_HOME` from the local `~/.dsh` (one workspace, its session
+   logs and projections) so archived rows, Show more and foreign seats exist;
+2. it links this bundle **and** `tests/fixtures/seat-probe` into a temporary `web`
+   profile, starts `dsh web --port 0` and Chrome with a private debugging port;
+3. it dismisses the `aria-modal` onboarding dialogs (they make the app inert), then runs
+   17 assertions over the rendered DOM: buckets, group CRUD, real `DataTransfer` drag,
+   archived first click, stepped Show more, the rc.5 section scroller, focus/menu keys,
+   seat-probe markers and `.client-error`;
+4. it kills both processes and removes the temp tree unless `--keep` is passed.
+
+The probe fixture is a hand-written loader closure (`tests/fixtures/seat-probe/client.js`)
+that registers one entry in `sidebar.session.row.leading`; finding its marker inside a
+session row proves the shipped slot machinery still reaches rows through the group layer.
+
+Rules learned in this step:
+
+1. **A first-run modal makes the whole app inert.** Programmatic `.click()` still works,
+   which makes failures look like empty text and missing focus. Dismiss `aria-modal`
+   dialogs before asserting, and prefer `textContent` over `innerText` in harness checks
+   (inert/hidden trees report an empty `innerText`).
+2. **Never resolve `DSH_HOME` relative to a different working directory.** `pwsh
+   -WorkingDirectory` changes paths, so the live harness passes absolute paths and its
+   own temp home; otherwise it would quietly boot the user's real profile.
+3. **Give every CDP call a timeout.** A hung `Runtime.evaluate` (awaiting a blocked
+   promise) otherwise stalls the whole gate indefinitely.
+
 

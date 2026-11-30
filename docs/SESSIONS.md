@@ -78,3 +78,17 @@
 - 折叠后会话行隐藏但计数保留，展开恢复；
 - 重命名即时生效；删除弹出确认文案，删除后会话回到未分组。
 
+### 第 2 版补充：实机检查固化（2026-11-30）
+
+把上述临时 CDP 脚本收敛为可重复的 `pnpm live`（`tools/live-check.mjs`，17 项）：
+
+- 从 `~/.dsh` 播种一个工作区（含 12 条已归档会话）到独立临时 `DSH_HOME`；
+- 临时 web profile 同时链接本插件与 `tests/fixtures/seat-probe`（注册
+  `sidebar.session.row.leading` 的外部槽位探针）；
+- 自动关闭「预览版说明 / 开始使用」两个 `aria-modal` 弹窗（它们会让整页 inert）；
+- 断言：固定桶、新建/重命名/删除、真实 DataTransfer 拖入、折叠计数、归档首击保持、
+  Show more 5→10→12→收起、rc.5 列表滚动到末行且表头可见、会话行焦点、菜单方向键/
+  Escape、外部座位标记、`.client-error` 无 `render:`、无未捕获异常。
+
+结果：17/17 通过；`pnpm test` 99 passed、0 todo。
+

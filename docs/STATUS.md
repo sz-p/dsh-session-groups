@@ -34,25 +34,26 @@ the work log: what is done, what is not, and how to verify either.
 | Archived default shown as a group (reference-client behaviour) | `overlays/.../stores.ts` (`archivedFilter: 'show'`) |
 | Archived first click kept open | vendored `navigation.ts` overlay (`allowArchivedOpen`) |
 | Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.5` = `9c2670d3…` |
-| Live takeover verification on the rc.5 runtime | independent `DSH_HOME` + temporary web profile + headless Chrome/CDP: sidebar renders `默认工作区 → 未分组 → 新会话`; menu create, drag into group, collapse/expand, rename, delete all pass with no console error/exception |
+| Live takeover verification on the rc.5 runtime | `pnpm live` — independent `DSH_HOME` + temporary web profile + headless Chrome/CDP; 17/17 checks pass (buckets, CRUD, drag, archived first click, Show more, scroller, keyboard, seat probe, diagnostics) |
+| Foreign row seats | `tests/fixtures/seat-probe` registers `sidebar.session.row.leading`; its marker renders inside the shipped session row |
 | Project session history read and digested | `docs/SESSIONS.md` (14 sessions + this iteration) |
 
-## Not done
+## Runtime coverage
 
-These four are the remaining `todo` entries in `tests/parity.spec.ts`; all need the
-running Harness or a browser, not a unit test:
+The four behaviours that used to be `it.todo` now run in `pnpm live` / `tools/live-check.mjs`
+against a real Harness:
 
-1. **Archived first click** — the navigation overlay implements it, but the race only
-   appears with the real session-list reference counting. Verify live: click an
-   archived row once, it must stay open, and `.client-error` must gain no `render:` line.
-2. **Foreign row seats** — `sidebar.session.row.leading/trailing/hover` entries from
-   other plugins (schedule clock, forge marks) must render on the shipped
-   `SessionNodeItem` the takeover build uses. Verify live against the desktop profile.
-3. **Scrolling** — the panel root must stay the only scroller with a sticky header
-   (README's "滚动结构" section). Verify with many rows at a short window height.
-4. **Keyboard focus and menu navigation** — shipped row focus rings and the official
-   `Menu` primitive's arrow/Enter/Escape behaviour must survive. Verify with the
-   keyboard modality on.
+1. **Archived first click** — a seeded archived row is clicked once and must stay selected
+   3 s later, with no `render:` line in `.client-error`.
+2. **Foreign row seats** — the seat-probe fixture's marker must appear inside a shipped
+   `SessionNodeItem` (the same slot mechanism the schedule/forge plugins use).
+3. **Scrolling** — the rc.5 section scroller reaches the last workspace at 1280×480 and
+   the header stays visible.
+4. **Keyboard** — session rows take focus, the shipped workspace menu opens focused,
+   ArrowDown moves the active item, Escape closes it.
+
+The harness requires a local Desktop runtime and Chrome/Edge; it is intentionally not part
+of `pnpm release`. Run it whenever an overlay, layout or slot change lands.
 
 ## Acceptance test
 
@@ -74,11 +75,12 @@ running Harness or a browser, not a unit test:
 ```powershell
 pnpm bundle                   # artifact (default client)
 pnpm check                    # invariants
-pnpm test                     # unit + Host contract tests
+pnpm test                     # unit + Host contract tests (99, 0 todo)
+pnpm live                     # real Harness + headless Chrome (17 checks)
 # restart the plugin row, wait ~15 s, then read the append-only diagnostics:
 #   <DSH_HOME>/dsh-session-groups/.client-error
 ```
 
-Pass criteria: `check` green, tests green, and no new `render:` line. For a slot-level
-change also query the Slots provider: `sidebar.workspaces` must show this bundle's
-registration as `active: true`.
+Pass criteria: `check` green, tests green, `pnpm live` 17/17 for UI/slot changes, and no
+new `render:` line. For a slot-level change also query the Slots provider:
+`sidebar.workspaces` must show this bundle's registration as `active: true`.
