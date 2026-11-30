@@ -19,7 +19,7 @@ node tools/build.mjs      # 重建 lib/client.js（默认入口）
 
 `pnpm test` 与 `check` 都不需要运行中的 Harness，也不写 `~/.dsh`（Host 测试用临时 `DSH_HOME`）。
 
-## 当前覆盖（99 项）
+## 当前覆盖（99 passed + 4 todo）
 
 | 文件 | 覆盖对象 | 用例 | 说明 |
 |---|---|---|---|

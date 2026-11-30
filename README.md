@@ -59,6 +59,10 @@
 
 ### 滚动结构（改动前务必读）
 
+> 本节描述 feature 模式（手写 `client.js`）的面板。默认的 takeover 模式直接使用官方
+> rc.5 的 `useSectionScroller` 结构，滚动由官方侧栏外壳与列表区自行协商，不再经过这里的
+> 根节点滚动容器。
+
 官方侧栏给这一区域的外层是：
 
 ```css
@@ -126,6 +130,10 @@ node tools/mode.mjs status   # 当前入口与官方行应有的状态
 [docs/TEST-PLAN.md](docs/TEST-PLAN.md)。
 
 ## 与官方的差异清单（第 1 版，已被文末「收尾版」取代）
+
+> 注：以下两节差异清单描述的是 **feature 模式（手写 `client.js`）** 与官方的逐条对比。
+> 默认的 takeover 模式直接复用官方 `ui-workspace` 源码，清单里大部分差异（搜索、拖拽排序、
+> 跑马灯、toast、菜单、骨架行等）已随官方实现一并存在；保留清单用于 feature 回退模式对照。
 
 以下差异是按官方 bundle 源码逐条比对后得出的（截至 DSH 0.2.2-rc.5）。
 

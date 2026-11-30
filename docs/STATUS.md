@@ -34,7 +34,8 @@ the work log: what is done, what is not, and how to verify either.
 | Archived default shown as a group (reference-client behaviour) | `overlays/.../stores.ts` (`archivedFilter: 'show'`) |
 | Archived first click kept open | vendored `navigation.ts` overlay (`allowArchivedOpen`) |
 | Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.5` = `9c2670d3…` |
-| Project session history read and digested | `docs/SESSIONS.md` (14 sessions) |
+| Live takeover verification on the rc.5 runtime | independent `DSH_HOME` + temporary web profile + headless Chrome/CDP: sidebar renders `默认工作区 → 未分组 → 新会话`; menu create, drag into group, collapse/expand, rename, delete all pass with no console error/exception |
+| Project session history read and digested | `docs/SESSIONS.md` (14 sessions + this iteration) |
 
 ## Not done
 
