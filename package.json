@@ -22,6 +22,7 @@
     "tools",
     "docs",
     "tests",
+    "vitest.config.ts",
     "README.md",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -31,7 +32,8 @@
   "scripts": {
     "bundle": "node tools/build.mjs",
     "check": "node tools/check.mjs",
-    "release": "node tools/build.mjs && node tools/check.mjs"
+    "test": "vitest run",
+    "release": "node tools/build.mjs && node tools/check.mjs && vitest run"
   },
   "dsh": {
     "bundle": {

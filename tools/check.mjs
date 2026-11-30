@@ -35,6 +35,30 @@ const notes = []
 const fail = (message) => failures.push(message)
 const ok = (message) => notes.push(message)
 
+/**
+ * Hash one vendored file the way Git stores it.
+ *
+ * `core.autocrlf=true` checks text files out with CRLF on Windows; upstream and the
+ * recorded checksums are canonical LF. Undoing CRLF pairs before hashing keeps a
+ * platform checkout from being reported as an edit (which made every release gate
+ * fail on this machine).
+ * @param {Buffer} bytes - file bytes as checked out.
+ * @returns {string} sha256 of the canonical content.
+ */
+function canonicalHash(bytes) {
+  const hash = createHash('sha256')
+  if (!bytes.includes(0x0d)) return hash.update(bytes).digest('hex')
+  const canonical = Buffer.allocUnsafe(bytes.length)
+  let length = 0
+  for (let index = 0; index < bytes.length; index += 1) {
+    const byte = bytes[index]
+    if (byte === 0x0d && bytes[index + 1] === 0x0a) continue
+    canonical[length] = byte
+    length += 1
+  }
+  return hash.update(canonical.subarray(0, length)).digest('hex')
+}
+
 /** Read one file relative to the repository root. */
 const read = (path) => readFile(join(ROOT, path), 'utf8')
 const exists = async (path) => {
@@ -136,7 +160,7 @@ const vendorFiles = (await walk('vendor')).filter((path) => !path.endsWith('PROV
 const checksums = {}
 for (const path of vendorFiles.sort()) {
   const bytes = await readFile(join(ROOT, path))
-  checksums[relative(ROOT, join(ROOT, path)).replaceAll('\\', '/')] = createHash('sha256').update(bytes).digest('hex')
+  checksums[relative(ROOT, join(ROOT, path)).replaceAll('\\', '/')] = canonicalHash(bytes)
 }
 if (WRITE) {
   await writeFile(join(ROOT, 'vendor', 'CHECKSUMS.json'), `${JSON.stringify(checksums, null, 2)}\n`, 'utf8')

@@ -19,8 +19,14 @@ the work log: what is done, what is not, and how to verify either.
 | Item | Evidence |
 |---|---|
 | Build pipeline (overlays, CSS Modules, loader closure artifact, 5 externals) | `node tools/build.mjs` → `lib/client.js`, `check passed` |
-| Self-check: manifest, **both** client artifacts, inject-vs-disabled-row guard, overlay-vs-vendor guard, vendor checksums | `tools/check.mjs`, 7 checks green |
-| Unit tests for the group derivation | `tests/bucket.spec.ts`, 10/10 |
+| Self-check: manifest, **both** client artifacts, inject-vs-disabled-row guard, overlay-vs-vendor guard, vendor checksums | `tools/check.mjs`, 7 checks green (CRLF-normalized hashing) |
+| Unit tests for group derivation | `tests/bucket.spec.ts`, 21/21 |
+| Host API contract (sidecar, naming, revision guard, trust, persistence) | `tests/host.spec.ts`, 14/14 |
+| Browser data layer (route caller, store, conflict adoption) | `tests/store.spec.ts`, 11/11 |
+| Group popover contract (actions per bucket kind, name draft) | `tests/menu.spec.ts`, 5/5 |
+| Parity backlog for the takeover build | `tests/parity.spec.ts`, 19 `todo`; ordered in `docs/TEST-PLAN.md` |
+| Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.1` = `66491b05…` |
+| Project session history read and digested | `docs/SESSIONS.md` (14 sessions) |
 | Data layer (browser ↔ Host sidecar, revision-guarded writes) | live: `groups state: phase=ready revision=23 groups=2 assignments=0` |
 | Observable store + React subscription | live: `groups store:` reports on every write; tree repaints |
 | Group derivation (ungrouped / custom / archived buckets, watermark helpers) | unit tests + live derivation inside the browser |
@@ -31,19 +37,23 @@ the work log: what is done, what is not, and how to verify either.
 
 ## Not done
 
-1. **Drag a session into a group.** `store.assign(sessionIds, groupId)` is ready and
-   tested against the Host; what is missing is the gesture: the bucket session rows
-   currently pass a no-op drag object, and the group row has no drop zone. Read
-   `Rows.tsx`'s `SessionNodeItem` drag start to learn the `dataTransfer` payload, then
-   add `onDragOver`/`onDrop` on the group row and call `assign`.
-2. **Archive treatment inside the archive bucket** is grey-only; the shipped rows do
-   the same, so this may need nothing.
-3. **Per-bucket watermark.** Bucket sessions are rendered in full; the shipped flat
-   list applies `SESSION_WATERMARK_BASE`. `bucket.ts` already exports
-   `watermarkRows`/`requiredWatermark` for this.
-4. **Nested-row drag reordering.** Bucket rows are intentionally non-draggable, so a
-   nested drag cannot be mistaken for a flat-account reorder.
-5. **Docs**: `README.md` still documents only the early hand-written client.
+The takeover renderer still differs from the reference implementation. The backlog is
+ordered in `docs/TEST-PLAN.md` and mirrored as `todo` cases in `tests/parity.spec.ts`:
+
+1. **Fixed buckets are not always rendered.** `groupChildren` returns `undefined` when
+   a workspace has no custom group, so such a workspace still shows the flat shipped
+   list instead of the fixed 未分组 bucket.
+2. **Group contribution gaps.** The bucket's `containsCurrent` is hard-coded `false`,
+   a collapsed bucket counts only mounted children, and bucket rows ignore the
+   per-bucket watermark (they render in full).
+3. **Drag a session into a group.** `store.assign(sessionIds, groupId)` is ready and
+   tested against the Host; the gesture is missing: bucket rows pass a no-op drag
+   object and the group row has no drop zone. Cross-workspace drops must be rejected.
+4. **Group row affordances.** The new-session plus, the archived locale key and the
+   shared menu/dialog primitives still need wiring.
+5. **Archived first click** is covered by the vendored `navigation.ts` overlay but has
+   no automated test; verify live with an archived row.
+6. **Docs**: `README.md` still documents only the early hand-written client.
 
 ## Acceptance test
 
@@ -59,9 +69,9 @@ the work log: what is done, what is not, and how to verify either.
 ## Verification loop for any further change
 
 ```powershell
-node tools/build.mjs          # artifact
-node tools/check.mjs          # invariants
-node node_modules/vitest/vitest.mjs run
+pnpm bundle                   # artifact
+pnpm check                    # invariants
+pnpm test                     # unit + Host contract tests
 # restart the plugin row, wait ~15 s, then read the append-only diagnostics:
 #   <DSH_HOME>/dsh-session-groups/.client-error
 ```

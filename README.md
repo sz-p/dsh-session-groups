@@ -101,6 +101,19 @@ dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
 dsh plugin --profile desktop remove @local/dsh-session-groups
 ```
 
+## 开发与测试
+
+```powershell
+pnpm test        # vitest：分组推导 / 浏览器数据层 / 宿主 API 契约
+pnpm check       # 清单、产物、overlay、vendor 校验和
+pnpm bundle      # 重建 lib/client.js（takeover 产物）
+```
+
+工程结构、两种客户端模式（feature / takeover）与构建模型见 [docs/ENGINEERING.md](docs/ENGINEERING.md)；
+上游基线核实见 [docs/UPSTREAM.md](docs/UPSTREAM.md)；本工程历史会话纪要见
+[docs/SESSIONS.md](docs/SESSIONS.md)；行为到测试的对照与后续 parity 清单见
+[docs/TEST-PLAN.md](docs/TEST-PLAN.md)。
+
 ## 与官方的差异清单（第 1 版，已被文末「收尾版」取代）
 
 以下差异是按官方 bundle 源码逐条比对后得出的（截至 DSH 0.2.2-rc.1）。

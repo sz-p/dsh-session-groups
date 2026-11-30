@@ -17,18 +17,26 @@ vendor/                      Pristine copy of upstream sources (see PROVENANCE.m
 overlays/                    Optional per-file replacements applied at build time
 tools/build.mjs              Build: pristine tree + overlays -> lib/client.js
 tools/check.mjs              Self-check (manifest, artifact, patch, vendor hashes)
-tests/                       vitest specs for pure logic
+tests/                       vitest specs: bucket derivation, group popover, data layer, Host API
+vitest.config.ts             Test scope (`tests/` only; worktree copies excluded)
+docs/UPSTREAM.md             Verified upstream tag/commit baseline for the iteration
+docs/SESSIONS.md             Digest of the project's DSH sessions and their lessons
+docs/TEST-PLAN.md            Behaviour-to-test matrix and the ordered parity backlog
 ```
 
 ## Commands
 
 ```powershell
-node tools/build.mjs         # bundle -> lib/client.js  (pnpm bundle)
-node tools/check.mjs         # self-check               (pnpm check)
+pnpm bundle                  # node tools/build.mjs -> lib/client.js
+pnpm check                   # node tools/check.mjs (self-check)
+pnpm test                    # vitest run (tests/ only; see vitest.config.ts)
+pnpm release                 # bundle + check + test
 node tools/check.mjs --write # refresh vendor checksums after a re-sync
-node node_modules/vitest/vitest.mjs run   # unit tests
-node tools/build.mjs; node tools/check.mjs  # release gate (pnpm release)
 ```
+
+`tools/check.mjs` hashes vendored files after undoing Git's CRLF checkout conversion
+(`core.autocrlf=true` on Windows), so a clean checkout is not reported as an edit.
+Vitest is scoped to `tests/**/*.spec.ts`; `.agents/worktrees/**` copies are excluded.
 
 Note: vitest 5 has no `basic` reporter — `--reporter=basic` fails with `ERR_LOAD_URL`.
 Use the default reporter.
@@ -45,7 +53,10 @@ Use the default reporter.
    derived from the shipped bundle's own `require` calls, not guessed.
 4. `*.module.css` is compiled by lightningcss into a hashed class map plus a tagged
    `<style>` injection, mirroring the shipped preset. Our own components can import a
-   vendored stylesheet and share its class map with the vendored components.
+   vendored stylesheet and share its class map with the vendored components. The class
+   prefix is derived from the repo-relative path and the export map is sorted, because
+   lightningcss' own `[hash]` and map order vary per process — without this, every
+   rebuild rewrote every class name and the committed artifact churned.
 5. The result is wrapped into the loader closure factory:
    `window.__ModuleLoader__.load({ id, factory(require) { ... return { apply, inject } } })`.
 6. Three specifiers are inlined through aliases because the shipped preset inlines
@@ -114,8 +125,9 @@ Pass criteria: `tools/check.mjs` green, vitest green, the region occupant report
 
 ## Remaining work: the rendering integration
 
-The shipped browser already renders a **recursive** tree, which makes this far
-smaller than a rewrite:
+The test contracts and the ordered backlog live in `docs/TEST-PLAN.md`; the shipped
+browser already renders a **recursive** tree, which makes this far smaller than a
+rewrite:
 
 | Location | Role |
 |---|---|

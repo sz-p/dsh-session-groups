@@ -9,33 +9,10 @@
  */
 
 import { useState } from 'react'
+import { commitNameDraft, type GroupMenuAction } from './menu.ts'
 
-/** One actionable row in the popover. */
-export interface GroupMenuAction {
-  readonly id: 'create' | 'rename' | 'move-up' | 'move-down' | 'delete'
-  readonly label: string
-  readonly danger?: boolean
-  /** Absent when the action only needs the group's identity. */
-  readonly needsName?: boolean
-}
-
-/**
- * Actions offered for one bucket kind. Fixed buckets are not editable; the ungrouped
- * bucket still offers creation, because "add a group here" belongs at the top of the
- * list a user is looking at.
- * @param kind - the bucket kind the popover belongs to.
- * @returns the actions to render, in order.
- */
-export function menuActions(kind: 'ungrouped' | 'custom' | 'archived'): GroupMenuAction[] {
-  if (kind === 'archived') return []
-  if (kind === 'ungrouped') return [{ id: 'create', label: '新建分组', needsName: true }]
-  return [
-    { id: 'rename', label: '重命名', needsName: true },
-    { id: 'move-up', label: '上移' },
-    { id: 'move-down', label: '下移' },
-    { id: 'delete', label: '删除分组', danger: true },
-  ]
-}
+export { menuActions } from './menu.ts'
+export type { GroupMenuAction } from './menu.ts'
 
 const CSS_TEXT = `
 .dsg-menuBackdrop{position:fixed;inset:0;z-index:60}
@@ -114,8 +91,8 @@ export function GroupNameEditor({ initial, indent, onCommit, onCancel }: {
         onKeyDown={(event: { key: string; stopPropagation: () => void; preventDefault: () => void }) => {
           event.stopPropagation()
           if (event.key === 'Enter') {
-            const name = draft.trim()
-            if (name === '') onCancel()
+            const name = commitNameDraft(draft)
+            if (name === null) onCancel()
             else onCommit(name)
           }
           if (event.key === 'Escape') { event.preventDefault(); onCancel() }

@@ -73,6 +73,76 @@ describe('bucketSessions', () => {
   it('never grows an archive bucket while nothing is archived', () => {
     expect(bucketSessions(base({ archivedFilter: 'show' })).some((bucket) => bucket.kind === 'archived')).toBe(false)
   })
+
+  it('keeps the fixed Ungrouped header for an empty workspace', () => {
+    const buckets = bucketSessions(base({ sessionIds: [], rows: {} }))
+    expect(buckets).toHaveLength(1)
+    expect(buckets[0]).toMatchObject({ key: 'ungrouped', kind: 'ungrouped', sessions: [] })
+  })
+
+  it('keeps custom groups visible while they are empty, because they are drop targets', () => {
+    const buckets = bucketSessions(base({ groups: [group('g1', 'Empty', 0)] }))
+    expect(buckets.map((bucket) => bucket.key)).toEqual(['ungrouped', 'g1'])
+    expect(buckets[1]?.sessions).toEqual([])
+  })
+
+  it('treats an assignment to another workspace group as ungrouped', () => {
+    const buckets = bucketSessions(base({ assignments: { a: 'g-other-workspace' } }))
+    expect(buckets[0]?.sessions.map((session) => session.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('skips a session id the list no longer carries a row for', () => {
+    const buckets = bucketSessions(base({ sessionIds: ['a', 'gone', 'b'] }))
+    expect(buckets[0]?.sessions.map((session) => session.id)).toEqual(['b', 'a'])
+  })
+
+  it('lets a pinned session lead its own group, not the workspace', () => {
+    const buckets = bucketSessions(
+      base({
+        groups: [group('g1', 'G', 0)],
+        assignments: { a: 'g1' },
+        pinned: ['c'],
+      }),
+    )
+    expect(buckets.find((bucket) => bucket.key === 'g1')?.sessions.map((session) => session.id)).toEqual(['a'])
+    expect(buckets[0]?.sessions.map((session) => session.id)).toEqual(['c', 'b'])
+  })
+
+  it('falls back to the Host order when updated times tie', () => {
+    const rows = { a: row('a', 100), b: row('b', 100), c: row('c', 100) }
+    const buckets = bucketSessions(base({ sessionIds: ['c', 'a', 'b'], rows }))
+    expect(buckets[0]?.sessions.map((session) => session.id)).toEqual(['c', 'a', 'b'])
+  })
+
+  it('hides an archived session without dropping its assignment', () => {
+    const buckets = bucketSessions(
+      base({ groups: [group('g1', 'G', 0)], assignments: { c: 'g1' }, archived: new Set(['c']), archivedFilter: 'default' }),
+    )
+    expect(buckets.some((bucket) => bucket.kind === 'archived')).toBe(false)
+    expect(buckets.find((bucket) => bucket.key === 'g1')?.sessions).toHaveLength(0)
+  })
+
+  it('shows only archived rows in the archived-only view', () => {
+    const buckets = bucketSessions(
+      base({
+        groups: [group('g1', 'G', 0)],
+        assignments: { a: 'g1' },
+        archived: new Set(['c']),
+        archivedFilter: 'only',
+      }),
+    )
+    expect(buckets.map((bucket) => bucket.key)).toEqual(['archived'])
+    expect(buckets[0]?.sessions.map((session) => session.id)).toEqual(['c'])
+  })
+
+  it('orders custom groups by their stored order, including negative orders', () => {
+    const buckets = bucketSessions(
+      base({
+        groups: [group('g1', 'Newest', -1), group('g2', 'Oldest', -3), group('g3', 'Middle', -2)],
+      }),
+    )
+    expect(buckets.map((bucket) => bucket.key)).toEqual(['ungrouped', 'g2', 'g3', 'g1'])
+  })
 })
 
 describe('watermarks', () => {
@@ -89,5 +159,17 @@ describe('watermarks', () => {
     const { visible, hidden } = watermarkRows(withBlank, 5)
     expect(visible.map((session) => session.id)).toEqual(['blank', 's0', 's1', 's2', 's3', 's4'])
     expect(hidden).toBe(4)
+  })
+
+  it('does not count blank rows when raising the watermark', () => {
+    const withBlank = [row('blank', 500, { blank: true }), ...rows]
+    expect(requiredWatermark(withBlank, 5, 50, (session) => session.id === 's7')).toBe(8)
+  })
+
+  it('stops raising the watermark at the configured maximum', () => {
+    const many = Array.from({ length: 100 }, (_, index) => row(`s${index}`, 1000 - index))
+    // Beyond the cap the qualifying row no longer raises the watermark at all.
+    expect(requiredWatermark(many, 5, 50, (session) => session.id === 's60')).toBe(5)
+    expect(requiredWatermark(many, 5, 50, (session) => session.id === 's49')).toBe(50)
   })
 })
