@@ -3,3 +3,8 @@ node_modules/
 backup/
 .tmp/
 
+# Agent worktrees and editor/OS noise never belong to a release tree.
+.agents/
+.DS_Store
+Thumbs.db
+*.log

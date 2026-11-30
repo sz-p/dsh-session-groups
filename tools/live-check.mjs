@@ -23,6 +23,7 @@
  *   node tools/live-check.mjs --keep      # keep the temp home, screenshots and logs
  *
  * Environment overrides:
+ *   DSH_APP               Desktop install dir (default %LOCALAPPDATA%\Programs\DeepSeek Harness)
  *   DSH_BIN / DSH_CLI     CLI path (defaults to the installed Desktop app)
  *   CHROME_PATH           Chrome/Edge executable
  *   DSH_REAL_HOME         source home to seed from (default ~/.dsh)
@@ -52,7 +53,8 @@ const check = (name, ok, detail = '') => {
 const sleep = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms))
 
 // Tool discovery ---------------------------------------------------------------------
-const APP = '%LOCALAPPDATA%\\Programs\\DeepSeek Harness'
+const LOCAL_APPDATA = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
+const APP = process.env.DSH_APP ?? join(LOCAL_APPDATA, 'Programs', 'DeepSeek Harness')
 const DESKTOP_EXE = process.env.DSH_BIN ?? join(APP, 'DeepSeek Harness.exe')
 const CLI_JS = join(APP, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js')
 

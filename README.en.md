@@ -1,0 +1,170 @@
+# Session Groups (会话分组)
+
+[简体中文](README.md) | **English**
+
+Adds a **session-group** level under every workspace in the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) sidebar, turning the two-level "workspace → session" list into three levels:
+
+```text
+workspace  →  group  →  session
+```
+
+Group membership is the plugin's own data layer: the host half writes a single sidecar file, while archive, pin, new-session and every other write still go through DSH's own services. The plugin never touches the host's session or workspace storage.
+
+> This is a community plugin, not affiliated with DeepSeek. The browser half is built from the upstream `@deepseek-ai/dsh-client-ui-workspace` package — see [Architecture](#architecture) and [License and third-party code](#license-and-third-party-code).
+
+## Features
+
+| Capability | Detail |
+|---|---|
+| **Two fixed groups** | Every workspace always has **Ungrouped** (no membership, not archived) and **Archived** (listed in the host's `archivedSessionIds`). The data model keeps them unrenamable and undeletable |
+| **Custom groups** | Create / rename / move up / move down / delete. Deleting only clears membership: the sessions fall back to Ungrouped and are never deleted |
+| **Drag to file** | Drop a session row on a group row to file it; drop on Ungrouped to unfile; dropping on Archived or across workspaces is refused |
+| **Plus buttons** | Workspace rows and group rows both carry a chat-plus that opens a new session in that workspace / group |
+| **Fold and counts** | Clicking a group row folds / unfolds it (same as workspace rows); counts stay visible; **View options** folds or unfolds everything |
+| **Watermark and Show more** | A group folds once it exceeds its watermark; running, waiting-for-input, unread-completed and current rows raise that group's watermark to their position. The watermark only rises and resets when the user folds the group |
+| **Search** | The search box in the panel header filters the session tree by title; the takeover build keeps the upstream `sessions.search` content search and its result list |
+| **Upstream-consistent interaction** | Hovering a row swaps the relative time for actions (`⋯` / archive / pin), a hover card appears after ~0.8 s, right-clicking any row opens the same menu as `⋯`, double-clicking a session title renames it, and menus support ↑ / ↓ / Home / End / Esc |
+| **Light and dark** | Only `--dsw-*` theme tokens are used, so it follows theme switches; `prefers-reduced-motion` and touch input are taken into account |
+
+## Install
+
+Requires DSH Desktop `0.2.2-rc.x` (`engines.dsh` is `>=0.2.2-rc.1 <0.3.0`; verified on `0.2.2-rc.5`). Development and builds additionally need Node.js 22+ and pnpm.
+
+```powershell
+git clone https://gitee.com/sz-p/dsh-session-groups.git
+# Link this checkout into a profile by absolute path (desktop or web)
+dsh plugin --profile desktop add "link:<absolute-path-to-this-repo>"
+# Host-side changes need a DSH restart; reloading the page is not enough
+```
+
+Removing the plugin brings the shipped sidebar straight back and keeps the group data in `<DSH_HOME>/dsh-session-groups/`:
+
+```powershell
+dsh plugin --profile desktop remove @local/dsh-session-groups
+```
+
+> **Takeover install**: `cordis.patch.yml` disables the shipped `ui-workspace` row, so this plugin takes over every registration that row used to make (the browsing region and its five child slots, row actions, dialogs, toasts, context menus, the `uiWorkspace` service and the dictionaries). In other words it **replaces the whole sidebar browsing region** rather than adding a few rows next to it. To go back to "shipped sidebar plus a small injection", switch to the `feature` fallback mode (see [Development](#development)).
+
+## Usage
+
+- **New sessions land in Ungrouped**: the plugin only writes membership when the user explicitly moves a session; "no record" already means Ungrouped.
+- **Archiving keeps membership**: archiving only moves a session into the Archived bucket; after unarchiving it returns to its group if that group still exists.
+- **No cross-workspace moves**: the host derives a session's workspace from its `cwd`, and there is no "move this session to another workspace" API, so dragging only works inside a workspace.
+- **After a workspace is deleted**: the host keeps the session logs, those sessions lose their membership, and they show up in the **Unattached** bucket at the bottom of the panel instead of disappearing.
+- **Sorting matches upstream**: pinned sessions float to the front of their group (most recently pinned first), the rest are ordered by `updatedAt` descending, so new sessions naturally come first.
+- **Naming rules**: group names are unique per workspace and may not reuse "Ungrouped" or "Archived".
+
+## Data and storage
+
+A single sidecar file, easy to back up:
+
+```text
+<DSH_HOME>/dsh-session-groups/groups.v1.json
+```
+
+```jsonc
+{
+  "revision": 7,
+  "groups": [{ "id": "g-…", "workspaceId": "…", "name": "Refactor", "order": -1731400000000 }],
+  "assignments": { "session-…": "g-…" }   // only sessions the user filed explicitly
+}
+```
+
+Writes use a temp file plus rename and carry a `revision` optimistic-concurrency check: if another window wrote first, this write is rejected with a refresh prompt instead of overwriting it. `DSH_HOME` defaults to `~/.dsh`.
+
+The host half exposes a few **read-only** endpoints under `/dsh-session-groups/api`, and only answers loopback, same-origin requests:
+
+| Endpoint | Purpose |
+|---|---|
+| `state` | Read the current group document |
+| `client/graph` | Whether the host-composed client module graph contains this plugin's browser row |
+| `client/ping` | Browser-half liveness; `stage` is `apply` / `mount` / `render`, each writing a `.client-ping-*` file |
+| `client/error` | Panel render failures, written to `.client-error` |
+
+## Architecture
+
+The browser half is **built from the upstream repository**: `vendor/` is a byte-for-byte copy of tag `dsh-v0.2.2-rc.5` (commit `9c2670d3…`), edits to shipped files live in `overlays/` at the same repo-relative paths, the plugin's own pure logic and components live in `src/features/session-groups/`, and the build output `lib/client.js` is the default entry.
+
+| Location | Role |
+|---|---|
+| `index.js` | Host half: group sidecar plus the plugin-owned HTTP prefix |
+| `vendor/` | Byte-for-byte upstream copy (`vendor/PROVENANCE.md`, `vendor/CHECKSUMS.json`) |
+| `overlays/vendor/ui-workspace/src/client/**` | The few changes the shipped files need (group children in the tree, group rows in the renderer, archived first click, archived shown by default) |
+| `src/features/session-groups/**` | Testable pure logic: `bucket` (bucket derivation), `render` (fold / counts / watermark), `drag` (drop decisions), `new-session` (which blank a plus files), `menu` (action set), `state` / `store` (host routes and subscriptions) |
+| `client.js` | Hand-written client used by the `feature` fallback mode |
+| `lib/client.js` | Default entry for takeover mode (the build of `vendor` + `overlays` + `src`) |
+| `tools/` | Build (`build.mjs`), self-check (`check.mjs`), live regression (`live-check.mjs`), mode switch (`mode.mjs`) |
+
+The build has three steps: assemble `vendor/` + `src/` into `.build/`, overwrite files from `overlays/` at identical paths, then bundle with esbuild as CommonJS for the browser and compile `*.module.css` with lightningcss, finally wrapping the result in DSH's loader closure factory. The only externals are the five modules the host itself seeds: `@deepseek-ai/cordis`, `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-primitives`, `react` and `react/jsx-runtime`.
+
+## Differences from the shipped sidebar
+
+- **One extra level**: group rows (folder / count / `⋯` / plus), the group menu, drag-to-file and the **Unattached** fallback bucket at the bottom.
+- **Archived is shown as a group by default** (upstream hides archived sessions by default and has no group level).
+- **Archived sessions open on click** (upstream refuses to open them by default).
+- **Pinning floats within the session's own group** (upstream floats to the top of the workspace); unpinning returns to the current sort order.
+- **Blank sessions show "New session" inline** (upstream leaves the row title empty and only says so in the hover card).
+- **The workspace menu gains "New group"** and drops the "New session" item upstream does not have either.
+- **Row-level foreign seats** (`sidebar.session.row.leading/trailing/hover`) are rendered by this plugin from the slot registry instead of the shipped `renderSlot`: the result looks the same, but an entry that declares and renders its own child slots cannot work.
+- **Menus and dialogs are reimplemented here**: metrics match the shipped primitives, but there are no submenus and no hover-stage animation; menus have arrow-key navigation, rows do not.
+
+## Development
+
+```powershell
+pnpm install
+pnpm bundle     # rebuild lib/client.js (the default entry)
+pnpm check      # manifest, artifact, overlays, vendor checksums, inject-vs-disable conflicts
+pnpm test       # vitest: bucket derivation / renderer model / drag / data layer / host contract
+pnpm live       # real Harness + headless Chrome regression (Windows desktop environment)
+pnpm release    # bundle + check + test
+node tools/mode.mjs status   # current entry and what the shipped row should be doing
+```
+
+`pnpm live` seeds a temporary `DSH_HOME` from `~/.dsh`, starts a real Harness on an idle port and drives headless Chrome/CDP through group CRUD, dragging, archiving, scrolling, keyboard navigation and a foreign slot probe. It needs DSH Desktop and Chrome/Edge on the machine, so it is not part of `pnpm release`. To return to "shipped sidebar plus the hand-written client", run `node tools/mode.mjs feature`, point `exports["./client"]` back at `./client.js`, and remove the `ui-workspace` disable from the patch.
+
+## Compatibility and risks
+
+- **It takes over the whole browsing region**: if a DSH upgrade changes the `sidebar.workspaces` props, this plugin has to follow (re-align `vendor/` and the two overlays, see `docs/UPSTREAM.md`).
+- **Render failures stay contained**: a broken panel shows a single notice and leaves the rest of the sidebar intact; disabling or removing the plugin restores the shipped list.
+- **Version pinning is deliberate**: sources copied straight from `master` once crashed the renderer on an older runtime, so `vendor/` must be pinned to the tag that matches the running Harness instead of following `master`.
+
+## Privacy
+
+- No telemetry, no analytics, no outbound network requests; the only HTTP is loopback, same-origin and read-only.
+- Group data is written only to the local `<DSH_HOME>/dsh-session-groups/groups.v1.json` and contains no session content.
+- Diagnostics (`.client-ping-*`, `.client-error`) are appended to the local `DSH_HOME` only and never uploaded.
+- The repository and its documentation contain no maintainer paths, e-mail addresses or company information.
+
+## Repository layout
+
+```text
+index.js                 Host half: group sidecar plus plugin HTTP routes
+client.js                Hand-written client for the feature fallback mode
+lib/client.js            Takeover build output (the default entry)
+cordis.patch.yml         Plugin patch: disable the shipped ui-workspace row, insert this bundle
+locale/{zh,en}.json      The plugin's own strings
+src/client/index.ts      Browser entry
+src/features/session-groups/   Group logic and components
+overlays/                Same-path replacements for vendored files
+vendor/                  Byte-for-byte upstream copy
+tests/                   vitest specs and the foreign-seat probe fixture
+tools/                   Build, self-check, live regression, mode switch
+docs/                    Engineering, status, test plan, upstream baseline, session notes
+```
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| [`docs/ENGINEERING.md`](docs/ENGINEERING.md) | Layout, build model, activation, lessons learned |
+| [`docs/STATUS.md`](docs/STATUS.md) | Current state, verification evidence, acceptance script |
+| [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md) | Behaviour-to-test matrix and parity list |
+| [`docs/UPSTREAM.md`](docs/UPSTREAM.md) | Upstream verification result and iteration baseline |
+| [`docs/SESSIONS.md`](docs/SESSIONS.md) | Development session notes (historical record) |
+| [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | Third-party code and licenses |
+
+## License and third-party code
+
+Released under the [MIT license](LICENSE), copyright `sz-p`.
+
+Everything under `vendor/` is a byte-for-byte copy of the upstream [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) repository (MIT, Copyright (c) 2026 DeepSeek). The upstream license and notice are reproduced in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), the sync procedure is in [`vendor/PROVENANCE.md`](vendor/PROVENANCE.md), and `pnpm check` guards against drift through `vendor/CHECKSUMS.json`.

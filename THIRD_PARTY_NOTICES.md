@@ -37,8 +37,8 @@ SOFTWARE.
 | `vendor/util-workspace-path/src` | `packages/util/workspace-path` |
 | `vendor/workspace-controller/src/default-workspace.ts` | `packages/api/workspace-controller` |
 
-Upstream: <https://github.com/deepseek-ai/deepseek-harness> — tag `dsh-v0.2.2-rc.1`,
-commit `66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db`. See `vendor/PROVENANCE.md` for the
+Upstream: <https://github.com/deepseek-ai/deepseek-harness> — tag `dsh-v0.2.2-rc.5`,
+commit `9c2670d3bce5275e0d1610272958121af87787bb`. See `vendor/PROVENANCE.md` for the
 exact re-sync procedure and `vendor/CHECKSUMS.json` for the pristine-file hashes
 (`node tools/check.mjs` fails if the vendored tree drifts).
 
