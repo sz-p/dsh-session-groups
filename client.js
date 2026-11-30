@@ -874,20 +874,41 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       )
     }
 
+    /**
+     * Whether two menu descriptors address the same row. Clicking the same row's
+     * trigger again toggles its menu closed; another row swaps the open menu.
+     */
+    function sameMenuTarget(left, right) {
+      if (left.kind !== right.kind) return false
+      if (left.kind === 'session') return left.sessionId === right.sessionId
+      if (left.kind === 'workspace') return left.workspaceId === right.workspaceId
+      if (left.kind === 'group') return left.groupId === right.groupId
+      return left.kind === 'view'
+    }
+
     function Menu({ x, y, items, onClose }) {
       const reference = useRef(null)
       useEffect(() => {
-        const close = (event) => {
-          if (event.key !== 'Escape') return
+        // A press anywhere outside the menu dismisses it. A press on a menu trigger
+        // is left to that trigger: its click handler decides whether to close (same
+        // target) or switch menus, so the outside handler must not close first.
+        const onPointerDown = (event) => {
+          const menu = reference.current
+          const target = event.target
+          if (menu !== null && menu !== undefined && target instanceof Node && menu.contains(target)) return
+          if (target instanceof Element && target.closest('[data-dsg-menu-trigger]') !== null) return
           onClose()
         }
-        document.addEventListener('mousedown', close)
-        document.addEventListener('keydown', close)
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') onClose()
+        }
+        document.addEventListener('mousedown', onPointerDown)
+        document.addEventListener('keydown', onKeyDown)
         const first = reference.current?.querySelector('[role="menuitem"],[role="menuitemradio"]')
         if (first !== null && first !== undefined && typeof first.focus === 'function') first.focus()
         return () => {
-          document.removeEventListener('mousedown', close)
-          document.removeEventListener('keydown', close)
+          document.removeEventListener('mousedown', onPointerDown)
+          document.removeEventListener('keydown', onKeyDown)
         }
       }, [onClose])
 
@@ -1579,7 +1600,13 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
         const anchorTop = rect === undefined || rect === null ? (event?.clientY ?? 12) : rect.bottom + 4
         const left = Math.max(8, Math.min(anchorLeft, window.innerWidth - MENU_WIDTH - 8))
         const top = Math.max(8, Math.min(anchorTop, window.innerHeight - MENU_ESTIMATE - 8))
-        setMenu({ ...descriptor, x: left, y: top })
+        const next = { ...descriptor, x: left, y: top }
+        const toggle = event?.type === 'click'
+        // A click on the trigger that opened the current menu closes it; a right-click
+        // always opens (or reopens) the context menu for the row under the pointer.
+        setMenu((current) => (
+          toggle && current !== null && sameMenuTarget(current, next) ? null : next
+        ))
       }, [])
 
       const assign = useCallback(
@@ -1823,6 +1850,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                     className: 'dsg-rowButton',
                     'aria-label': t('action.more'),
                     title: t('action.more'),
+                    'data-dsg-menu-trigger': 'true',
                     onClick: (event) => {
                       event.stopPropagation()
                       placeMenu(event, {
@@ -2420,6 +2448,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                         className: 'dsg-rowButton',
                         'aria-label': t('action.more'),
                         'data-tip': t('action.more'),
+                        'data-dsg-menu-trigger': 'true',
                         onClick: (event) =>
                           placeMenu(event, {
                             kind: 'workspace',
@@ -2527,6 +2556,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                                           className: 'dsg-rowButton',
                                           'aria-label': t('action.more'),
                                           'data-tip': t('action.more'),
+                                          'data-dsg-menu-trigger': 'true',
                                           onClick: (event) =>
                                             placeMenu(event, {
                                               kind: 'group',
@@ -2686,6 +2716,7 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                 className: 'dsg-iconButton',
                 'aria-label': t('action.viewOptions'),
                 'data-tip': t('action.viewOptions'),
+                'data-dsg-menu-trigger': 'true',
                 onClick: (event) => placeMenu(event, { kind: 'view' }),
               },
               h(IconSliders),
