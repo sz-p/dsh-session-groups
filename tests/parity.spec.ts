@@ -14,6 +14,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { groupChildKey, deriveGroupChildren, toggleGroupWatermark, type GroupChildrenInput } from '../src/features/session-groups/render.ts'
+import { resolveSessionDrop } from '../src/features/session-groups/drag.ts'
 import type { SessionRowLike } from '../src/features/session-groups/bucket.ts'
 
 const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
@@ -72,12 +73,33 @@ describe('renderer parity: bucket derivation', () => {
   })
 })
 
-describe('renderer parity: drag to group (next: group-row drop zone)', () => {
-  it.todo('files a dragged session into the dropped custom group')
-  it.todo('returns a session to Ungrouped when dropped on the Ungrouped bucket')
-  it.todo('refuses the Archived bucket as a drop target')
-  it.todo('rejects a cross-workspace drop, because host membership follows cwd')
-  it.todo('keeps an archived session\'s assignment so unarchive restores its group')
+describe('renderer parity: drag to group', () => {
+  it('files a dragged session into the dropped custom group', () => {
+    expect(resolveSessionDrop({ sourceWorkspaceKey: 'w1', targetWorkspaceKey: 'w1', targetKind: 'custom', targetGroupId: 'g1' }))
+      .toEqual({ accept: true, groupId: 'g1' })
+  })
+
+  it('returns a session to Ungrouped when dropped on the Ungrouped bucket', () => {
+    expect(resolveSessionDrop({ sourceWorkspaceKey: 'w1', targetWorkspaceKey: 'w1', targetKind: 'ungrouped' }))
+      .toEqual({ accept: true, groupId: null })
+  })
+
+  it('refuses the Archived bucket as a drop target', () => {
+    expect(resolveSessionDrop({ sourceWorkspaceKey: 'w1', targetWorkspaceKey: 'w1', targetKind: 'archived' }))
+      .toEqual({ accept: false, reason: 'archived-target' })
+  })
+
+  it('rejects a cross-workspace drop, because host membership follows cwd', () => {
+    expect(resolveSessionDrop({ sourceWorkspaceKey: 'w1', targetWorkspaceKey: 'w2', targetKind: 'custom', targetGroupId: 'g2' }))
+      .toEqual({ accept: false, reason: 'cross-workspace' })
+  })
+
+  it('keeps an archived session\'s assignment so unarchive restores its group', () => {
+    // The refusal is what preserves the assignment: a drop is not an opportunity to
+    // clear a row the Host still shows greyed in the archive.
+    expect(resolveSessionDrop({ sourceWorkspaceKey: 'w1', targetWorkspaceKey: 'w1', targetKind: 'custom', targetGroupId: 'g1', archived: true }))
+      .toEqual({ accept: false, reason: 'archived-session' })
+  })
 })
 
 describe('renderer parity: group row affordances', () => {

@@ -43,6 +43,7 @@ import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
 import { SessionGroupRow } from '@session-groups/GroupRow.tsx'
 import { sessionGroupsStore } from '@session-groups/store.ts'
 import { GROUP_WATERMARK_BASE, dropGroupWatermark, toggleGroupWatermark } from '@session-groups/render.ts'
+import { resolveSessionDrop } from '@session-groups/drag.ts'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
@@ -677,14 +678,18 @@ function SessionTree({
                 onDropSession={kind === 'archived' || group.workspaceId === undefined
                   ? undefined
                   : (sessionId) => {
-                    // Cross-workspace filing would contradict the Host, which assigns
-                    // a session to the workspace of its cwd. `owningGroupKey` is that
-                    // membership, so a foreign id is simply refused.
-                    if (owningGroupKey(workspaces, sessionId as SessionId) !== group.key) return
-                    void sessionGroupsStore.assign(
-                      [sessionId],
-                      kind === 'ungrouped' ? null : groupId ?? null,
-                    )
+                    // `owningGroupKey` is the Host's cwd-derived membership, so a
+                    // session from another workspace is refused rather than filed
+                    // against a group the Host would never show it under.
+                    const decision = resolveSessionDrop({
+                      sourceWorkspaceKey: owningGroupKey(workspaces, sessionId as SessionId),
+                      targetWorkspaceKey: group.key,
+                      targetKind: kind,
+                      ...(groupId === undefined ? {} : { targetGroupId: groupId }),
+                      archived: rowState.archivedSessionIds.includes(sessionId as SessionId),
+                    })
+                    if (!decision.accept) return
+                    void sessionGroupsStore.assign([sessionId], decision.groupId)
                   }}
                 onAction={kind === 'archived' || group.workspaceId === undefined
                   ? undefined
