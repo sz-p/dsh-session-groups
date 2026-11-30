@@ -2546,8 +2546,15 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                     }).length
                   : 0
               const baseIndent = depth * INDENT_STEP
+              // A group nests one step under its workspace. A session is a leaf of its
+              // group: its leading 16px status cell takes the group's folder column, so
+              // it shares the group's step instead of adding a second one. That is the
+              // alignment the shipped browser keeps between a parent row and its session
+              // rows — a title sits one leading cell plus the label gap past its parent's
+              // indent, never a whole extra indent deeper. Adding a second step here made
+              // the third level look far deeper than the two rows above it.
               const groupIndent = baseIndent + INDENT_STEP
-              const sessionIndent = baseIndent + INDENT_STEP * 2
+              const sessionIndent = groupIndent
               const isCurrent =
                 currentSessionId !== undefined && section.groups.some((group) => group.sessions.some((r) => r.id === currentSessionId))
               return h(
@@ -2962,7 +2969,9 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                     h('span', { className: 'dsg-title' }, t('stray.title')),
                     h('span', { className: 'dsg-meta' }, String(model.stray.length)),
                   ),
-                  collapsedGroups.__stray !== true ? model.stray.map((row) => sessionRow(row, INDENT_STEP)) : null,
+                  // The stray bucket is a root-level group, so its sessions share its
+                  // indent for the same reason a workspace group's sessions do.
+                  collapsedGroups.__stray !== true ? model.stray.map((row) => sessionRow(row, 0)) : null,
                 ),
           ),
         ),

@@ -34,6 +34,7 @@
 面板的外观是照官方 `ui-workspace` 的浏览区域 1:1 复刻的，而不是自定义风格：
 
 - **度量**取自官方样式：区域根 `padding-right:8px`、区块头 36px、工作区行 34px / 会话与分组行 32px、行间距 2px（区块间 4px）、缩进每级 12px、行内 `border-inline:3px solid transparent` 与 `padding-clip` 组合、悬停/当前态都是 `--dsw-alias-interactive-bg-hover`。
+- **缩进只叠加到“分组”这一级**：工作区行按 `depth × 12px`（默认按工作区模式 `depth = 0`，“工作区树”模式按路径祖先每层 +12px），分组行在其上再 `+12px`；**会话行不再叠加**——它前置的 16px 状态格正好落在分组文件夹那一列，标题与分组标题同列。（原先会话行按 `+2` 级缩进，第三层因此比上面两层深出一整级；官方 `SessionNodeItem` 的对齐约定是“父行标题 = 子会话标题”，不是每层各加一格。）
 - **图标**使用官方 sprite 里的同一份路径数据（folder-close / triangle-right-fill / ellipsis-outline / plus-outline / search-outline / close-fill / archive-outline / pin-fill），`stroke-width:1`、`currentColor` 着色，尺寸与官方调用点一致（文件夹 16、箭头 14、行内按钮 24）。
 - **状态点**复刻官方 `StateDot`：10×10 盒子 + `inset:20%` 实心圆；运行中改用 14×14 的旋转环（轨道 25% 透明度 + 动画弧）。
 - **颜色**只引用 `--dsw-*` 主题 token（含 `--dsw-menu-surface-fill`、`--dsw-menu-backdrop-filter`、`--dsw-elevation-prominent`、`--ds-ease-in-out`），因此跟随明暗主题与主题切换。
