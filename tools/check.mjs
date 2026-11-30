@@ -121,7 +121,9 @@ for (const [key, target] of clientExports) {
 }
 
 // 3. inject must not name a row this bundle disables ---------------------------------
-const patch = await read(patchPath)
+// Normalize CRLF first: `core.autocrlf=true` checks the patch out with CRLF on Windows,
+// and the multiline row regex below is written against canonical LF.
+const patch = (await read(patchPath)).replaceAll('\r\n', '\n')
 const disabled = new Set()
 for (const match of patch.matchAll(/-\s*id:\s*([^\s]+)\s*\n(?:.*\n)*?\s*disabled:\s*true/g)) disabled.add(match[1])
 const injects = manifest.dsh?.client?.inject ?? []

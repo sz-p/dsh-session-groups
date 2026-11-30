@@ -37,7 +37,15 @@ const MODES = {
 const DISABLE = "- id: ui-workspace\n  name: '@deepseek-ai/dsh-client-ui-workspace'\n  disabled: true\n"
 /** The entry normally follows the explanatory header and precedes the insert list. */
 const INSERT = '- insert:'
-const DISABLED = /^- id: ui-workspace\n {2}name: '@deepseek-ai\/dsh-client-ui-workspace'\n {2}disabled: true\n/m
+/** CRLF and LF are both valid checkouts (`core.autocrlf=true` on Windows). */
+const DISABLED = /^- id: ui-workspace\r?\n {2}name: '@deepseek-ai\/dsh-client-ui-workspace'\r?\n {2}disabled: true\r?\n/m
+/** The disable entry, in the file's own newline style. */
+const disableEntry = (eol) => [
+  '- id: ui-workspace',
+  "  name: '@deepseek-ai/dsh-client-ui-workspace'",
+  '  disabled: true',
+  '',
+].join(eol)
 
 const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'))
 const patch = await readFile(PATCH, 'utf8')
@@ -70,7 +78,8 @@ if (target.shippedRow === 'disabled') {
   if (!shippedDisabled) {
     const at = patch.indexOf(INSERT)
     if (at < 0) throw new Error('cordis.patch.yml has no `- insert:` entry to anchor the disable override')
-    nextPatch = `${patch.slice(0, at)}${DISABLE}${patch.slice(at)}`
+    const eol = patch.includes('\r\n') ? '\r\n' : '\n'
+    nextPatch = `${patch.slice(0, at)}${disableEntry(eol)}${patch.slice(at)}`
   }
 } else {
   nextPatch = patch.replace(DISABLED, '')
