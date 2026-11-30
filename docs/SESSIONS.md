@@ -92,3 +92,22 @@
 
 结果：17/17 通过；`pnpm test` 99 passed、0 todo。
 
+### 热切换事故复盘（2026-11-30）
+
+首次把运行中的 Desktop 从 feature 切到 takeover 时，采用了“停用 session-groups →
+停用 ui-workspace → 启用 session-groups”的热切换。侧栏接管成功（`apply done`、
+`sidebar.workspaces` active），但欢迎页的**聊天输入框消失**，完整重启 DSH 后恢复。
+
+根因（已核实上游源码）：
+
+- `ui-chat` / `ui-conversation` 的客户端 apply 都把 `'uiWorkspace'` 列为**硬服务依赖**，
+  且两个包的 `dsh.client.inject` 都包含 `@deepseek-ai/dsh-client-ui-workspace`；
+- 热停用 `ui-workspace` 会让 `uiWorkspace` 服务消失，依赖它的 chat/conversation 条目被
+  loader 卸载；重新启用 session-groups 只是重新提供服务，已经卸载的消费方不会可靠重挂载；
+- 完整重启时，图在启动阶段组合，session-groups 先提供服务、chat/conversation 正常加载，
+  因此没有问题。
+
+结论：**不是 takeover 代码的缺陷，而是“热切换服务提供者”的操作风险**。切换模式必须完整
+重启 DSH；插件行 reload 只适用于同一服务提供者下的客户端文件更新。相关警告已写入
+`cordis.patch.yml`、`tools/mode.mjs`、`docs/ENGINEERING.md` 与 `docs/STATUS.md`。
+

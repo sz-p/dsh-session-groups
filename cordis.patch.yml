@@ -14,6 +14,11 @@
 # `dsh.client.inject` must never name the disabled row — `tools/check.mjs` enforces
 # that, because a dependency on a disabled row breaks client-graph ordering and other
 # packages lose their slot kits.
+#
+# Ownership changes take effect at application start. Do not hot-toggle this bundle or
+# `ui-workspace`: removing `uiWorkspace` disposes ui-chat/ui-conversation (their
+# composer can stay hidden until a full restart). Restart DeepSeek Harness after a
+# mode switch.
 - id: ui-workspace
   name: '@deepseek-ai/dsh-client-ui-workspace'
   disabled: true

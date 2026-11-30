@@ -91,6 +91,16 @@ the vendored `apply` is the only registrant of the browsing region and its five 
 slots, the row actions, dialogs, toasts, context menus, the `uiWorkspace` service and
 the dictionaries.
 
+**Switch ownership only at application start.** `ui-chat` and `ui-conversation` declare
+`uiWorkspace` as a hard service dependency (`'uiWorkspace'` appears in both client
+inject lists, and `ui-workspace` appears in both packages' `dsh.client.inject`). Disabling
+`ui-workspace` — or this bundle, which replaced it — in a running client removes that
+service and the loader disposes the dependent chat/conversation entries. Re-enabling the
+provider does not reliably remount them: the composer can stay hidden until a full app
+restart (observed once during a live hot-swap; clean boot is fine). So after
+`tools/mode.mjs` (or any patch that changes who owns `uiWorkspace`), restart DeepSeek
+Harness itself, not just the plugin row.
+
 Reverting to the shipped browser: drop the `disabled` override (or disable this
 bundle) and restart the host. The early hand-written client is still on disk as
 `client.js`; pointing `exports["./client"]` at `./client.js` while the shipped

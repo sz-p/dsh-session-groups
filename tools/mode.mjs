@@ -16,8 +16,11 @@
  *              the shipped row used to; two registrations at the same priority
  *              collide).
  *
- * The Harness re-reads both when the plugin row restarts. After switching, restart
- * the plugin row (disable, then enable).
+ * The Harness re-composes both only at **application start**. Switching ownership of
+ * the workspace services at runtime (disabling `ui-workspace` or this bundle) removes
+ * the live `uiWorkspace` service, and `ui-chat`/`ui-conversation` have a hard dependency
+ * on it: their composer/panel can be disposed and may not remount when the service
+ * returns. Always restart DeepSeek Harness after switching; do not hot-toggle the rows.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -88,4 +91,4 @@ if (nextPatch !== patch) await writeFile(PATCH, nextPatch, 'utf8')
 
 console.log(`client entry -> ${target.client}`)
 console.log(`shipped ui-workspace row -> ${target.shippedRow}`)
-console.log('next: restart this plugin row (disable, then enable)')
+console.log('next: restart DeepSeek Harness entirely (do NOT hot-toggle the plugin row; removing uiWorkspace unloads ui-chat/ui-conversation)')

@@ -10,7 +10,7 @@ the work log: what is done, what is not, and how to verify either.
 |---|---|
 | Activation | takeover mode: `cordis.patch.yml` disables the shipped `ui-workspace` row and inserts this bundle; the host half stays in `index.js` |
 | Client | `exports["./client"]` → `lib/client.js` (the build of the vendored browser + this plugin's group layer) |
-| Fallback | `node tools/mode.mjs feature` + remove the `ui-workspace` disable + restart: shipped browser with the hand-written `client.js` occupying the region |
+| Fallback | `node tools/mode.mjs feature` + restart DeepSeek Harness: shipped browser with the hand-written `client.js` occupying the region |
 | Host | `index.js`: group sidecar (`<DSH_HOME>/dsh-session-groups/groups.v1.json`) + `/dsh-session-groups/api` routes |
 | Verified on | Harness `0.2.2-rc.5` (Desktop), vendored from tag `dsh-v0.2.2-rc.5` |
 
@@ -77,7 +77,8 @@ pnpm bundle                   # artifact (default client)
 pnpm check                    # invariants
 pnpm test                     # unit + Host contract tests (99, 0 todo)
 pnpm live                     # real Harness + headless Chrome (17 checks)
-# restart the plugin row, wait ~15 s, then read the append-only diagnostics:
+# restart DeepSeek Harness itself (not only the plugin row) after a mode/ownership
+# change, wait ~15 s, then read the append-only diagnostics:
 #   <DSH_HOME>/dsh-session-groups/.client-error
 ```
 
