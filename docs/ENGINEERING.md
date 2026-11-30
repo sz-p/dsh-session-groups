@@ -86,6 +86,18 @@ bundle) and restart the host. The early hand-written client is still on disk as
    this `0.2.2-rc.1` runtime. `vendor/PROVENANCE.md` records the exact tag and commit.
 5. The host half must be restarted for `index.js` changes to take effect — a client
    reload does not reload the Host plugin.
+6. **An archived session must survive its own open.** The shipped navigation clears
+   an archived main selection from `clearArchivedCurrent()`; opening one releases the
+   previous main reference, that release publishes a session-list change, and the new
+   current is archived — so the first click opened and immediately closed. The
+   takeover build gates this in its vendored `navigation.ts` through
+   `allowArchivedOpen` (and drops the now-wrong "not openable" aria-description in
+   the `Rows.tsx` overlay); the hand-written `client.js` cannot change the shipped
+   service, so it wraps `uiWorkspace.clearArchivedCurrent` on the service instance
+   (own property, restored by `ctx.effect` on unload) and only skips the clear for
+   the session the sidebar just opened. Unit tests cannot cover this shipped
+   interaction; verify it live with an archived row and no `render:` line in
+   `.client-error`.
 
 ## Verification loop
 

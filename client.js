@@ -1353,12 +1353,16 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
       const openSession = useCallback(
         (sessionId) => {
           try {
+            // An archived session is viewable here. The shipped navigation, though,
+            // clears an archived main selection as soon as the previous reference is
+            // released; mark the explicit click so its guard leaves this one open.
+            if (archived.has(sessionId)) services.allowArchivedOpen?.(sessionId)
             uiWorkspace?.openSession(sessionId)
           } catch (error) {
             pushToast(errorText(error))
           }
         },
-        [uiWorkspace],
+        [archived, services, uiWorkspace],
       )
 
       const createSession = useCallback(
@@ -2873,6 +2877,37 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
           workspaces: ctx.get('workspaces'),
           sessions: ctx.get('sessions'),
         }
+
+        // The shipped navigation treats an archived main selection as invalid: when
+        // a session becomes current it releases the previous reference, that release
+        // publishes a session-list change, and `clearArchivedCurrent` then clears the
+        // new current because it is archived. That made the first click on an
+        // archived row open the conversation and immediately close it. This plugin's
+        // sidebar intentionally opens archived rows, so the guard is taught to leave
+        // a session the user just opened alone; every other clear (startup restore,
+        // another window archiving the current session) keeps its shipped behavior.
+        const archivedOpen = new Set()
+        const clearArchivedCurrent = typeof services.uiWorkspace?.clearArchivedCurrent === 'function'
+          ? services.uiWorkspace.clearArchivedCurrent
+          : undefined
+        if (clearArchivedCurrent !== undefined) {
+          const patchedClearArchivedCurrent = function clearArchivedCurrentForSessionGroups() {
+            const current = Object.values(services.sessions?.list.getSnapshot().byId ?? {}).find(
+              (row) => (row.retainedBy?.mainView ?? 0) > 0,
+            )
+            if (current !== undefined && archivedOpen.has(current.id)) return false
+            return clearArchivedCurrent.call(this)
+          }
+          const owned = Object.hasOwn(services.uiWorkspace, 'clearArchivedCurrent')
+          services.uiWorkspace.clearArchivedCurrent = patchedClearArchivedCurrent
+          ctx.effect(() => () => {
+            if (services.uiWorkspace.clearArchivedCurrent !== patchedClearArchivedCurrent) return
+            if (owned) services.uiWorkspace.clearArchivedCurrent = clearArchivedCurrent
+            else delete services.uiWorkspace.clearArchivedCurrent
+          }, 'session-groups: archived selection')
+        }
+        services.allowArchivedOpen = (sessionId) => { archivedOpen.add(sessionId) }
+
         ctx.slots.inject('sidebar.workspaces', () =>
           ctx.slots.register(
             {

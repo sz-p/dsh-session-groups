@@ -984,7 +984,6 @@ export function WorkspaceBrowser({
   startSession,
   open,
   requestSessionRename,
-  notifyArchivedNotOpenable,
   renameWorkspace, useWorkspaceActionRequest, settleWorkspaceAction,
   deleteWorkspace,
   insertWorkspaceBefore,
@@ -1035,15 +1034,11 @@ export function WorkspaceBrowser({
   const archivedFilter = useStore(s => s.archivedFilter ?? 'default')
   const groupExpansion = useStore(s => s.groupExpansion)
   const sessionOrderByAccount = useStore(s => s.sessionOrderByAccount)
-  // Archived sessions are not openable: the row stays visible under the
-  // filter but a click explains instead of navigating.
-  const guardedOpen = (sessionId: SessionId): void => {
-    if (archivedSessionIds.includes(sessionId)) {
-      notifyArchivedNotOpenable()
-      return
-    }
-    open(sessionId)
-  }
+  // [session-groups] Archived rows open like any other row. `openSession` in the
+  // navigation service records the explicit archived open so the shipped
+  // `clearArchivedCurrent` guard does not close it again on the following
+  // session-list change (which made the first click appear to do nothing).
+  const guardedOpen = (sessionId: SessionId): void => { open(sessionId) }
   const leaveArchivedOnly = (): void => { actions.setArchivedFilter('default') }
   const workspaceReady = workspacePhase === 'ready' && workspaceStreamState !== 'loading'
   const mainSessionId = Object.values(list.byId)
@@ -1186,10 +1181,6 @@ export function WorkspaceBrowser({
   const workspaceActionRequest = useWorkspaceActionRequest(value => value)
 
   const openSearchResult = (sessionId: SessionId): void => {
-    if (archivedSessionIds.includes(sessionId)) {
-      notifyArchivedNotOpenable()
-      return
-    }
     setRevealSessionId(sessionId)
     setQuery('')
     changeSearchExpanded(false)
