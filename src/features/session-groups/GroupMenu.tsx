@@ -1,5 +1,5 @@
 /**
- * Group-row popover and inline name editor.
+ * Group-row popover and in-place name editor.
  *
  * Deliberately a plugin-owned menu rather than a `contextMenus` registration: the
  * shipped menu service composes entries from other packages' registrations, and a
@@ -8,7 +8,7 @@
  * the rest of the shell without depending on a hashed class map from another package.
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { commitNameDraft, type GroupMenuAction } from './menu.ts'
 
 export { menuActions } from './menu.ts'
@@ -20,8 +20,8 @@ const CSS_TEXT = `
 .dsg-menuItem{display:flex;align-items:center;gap:6px;min-height:30px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary,#eee);font-size:13px;line-height:20px;text-align:left;cursor:pointer}
 .dsg-menuItem:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08))}
 .dsg-menuItem[data-danger=true]{color:var(--dsw-alias-label-error,#ff6b6b)}
-.dsg-nameEditor{display:flex;align-items:center;gap:6px;padding:4px 8px 4px calc(var(--dsg-indent,12px) + 34px)}
-.dsg-nameInput{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-secondary,rgba(255,255,255,.18));border-radius:6px;background:var(--dsw-alias-bg-secondary,rgba(255,255,255,.06));color:var(--dsw-alias-label-primary,#eee);font-size:13px}
+.dsg-nameInput{width:100%;min-width:0;box-sizing:border-box;height:24px;padding:0 4px;border:0.5px solid var(--dsw-alias-border-l4,rgba(255,255,255,.22));border-radius:var(--dsw-radius-sm,4px);background:var(--dsw-alias-button-elevated-fill,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eee);font-size:14px;line-height:20px;outline:none}
+.dsg-nameInput:focus{border-color:var(--dsw-alias-state-business-primary,#5b8bff)}
 .dsg-confirm{display:flex;align-items:center;gap:6px;padding:4px 8px 4px calc(var(--dsg-indent,12px) + 34px);font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary,rgba(255,255,255,.7))}
 .dsg-confirmText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsg-confirmDanger,.dsg-confirmCancel{height:24px;padding:0 8px;border:0;border-radius:6px;font-size:12px;cursor:pointer}
@@ -32,6 +32,14 @@ const CSS_TEXT = `
 .dsg-groupCount{font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-variant-numeric:tabular-nums}
 .dsg-groupRow:hover .dsg-groupCount{display:none}
 .dsg-groupRow.dsg-dropActive{background-color:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));outline:1px solid var(--dsw-alias-border-secondary,rgba(255,255,255,.18));outline-offset:-1px}
+/* Group drag insert marker: a 2px rule between rows, drawn over the row edge so the
+   list does not shift. The shipped session marker is scoped to .sessionRow, so the
+   group row carries its own. */
+.dsg-groupRow.dsg-groupDropBefore,.dsg-groupRow.dsg-groupDropAfter{position:relative}
+.dsg-groupRow.dsg-groupDropBefore::before,.dsg-groupRow.dsg-groupDropAfter::after{content:'';position:absolute;z-index:1;left:4px;right:4px;height:2px;border-radius:1px;background:var(--dsw-alias-state-business-primary,#5b8bff);pointer-events:none}
+.dsg-groupRow.dsg-groupDropBefore::before{top:-1px}
+.dsg-groupRow.dsg-groupDropAfter::after{bottom:-1px}
+.dsg-groupDraft{background-color:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06))}
 `
 
 /** Inject the popover stylesheet once, tagged like the shipped CSS pipeline does. */
@@ -75,34 +83,63 @@ export function GroupMenu({ actions, position, onPick, onDismiss }: {
   )
 }
 
-/** Inline name editor: Enter commits, Escape cancels, blur cancels. */
-export function GroupNameEditor({ initial, indent, onCommit, onCancel }: {
+/**
+ * The in-place name field.
+ *
+ * It occupies the row's title cell, so renaming happens where the group already is
+ * instead of in a detached line or a dialog. Enter commits, Escape cancels; a rename
+ * also commits on blur (clicking another row accepts the draft), while a new-group
+ * draft cancels on blur so an accidental click cannot create a group the user never
+ * named.
+ */
+export function InlineGroupNameInput({ initial, commitOnBlur = false, onCommit, onCancel }: {
   readonly initial: string
-  readonly indent: number
+  readonly commitOnBlur?: boolean
   readonly onCommit: (name: string) => void
   readonly onCancel: () => void
 }): unknown {
   ensureGroupStyles()
   const [draft, setDraft] = useState(initial)
+  const composing = useRef(false)
+  const settled = useRef(false)
+  const finish = (name: string | null): void => {
+    if (settled.current) return
+    settled.current = true
+    if (name === null) onCancel()
+    else onCommit(name)
+  }
+  const commit = (): void => {
+    const name = commitNameDraft(draft)
+    if (name === null) finish(null)
+    else finish(name)
+  }
   return (
-    <div className="dsg-nameEditor" style={{ '--dsg-indent': `${indent}px` } as Record<string, string>}>
-      <input
-        className="dsg-nameInput"
-        autoFocus
-        value={draft}
-        aria-label="鍒嗙粍鍚嶇О"
-        onChange={(event: { target: { value: string } }) => { setDraft(event.target.value) }}
-        onKeyDown={(event: { key: string; stopPropagation: () => void; preventDefault: () => void }) => {
-          event.stopPropagation()
-          if (event.key === 'Enter') {
-            const name = commitNameDraft(draft)
-            if (name === null) onCancel()
-            else onCommit(name)
-          }
-          if (event.key === 'Escape') { event.preventDefault(); onCancel() }
-        }}
-        onBlur={onCancel}
-      />
-    </div>
+    <input
+      className="dsg-nameInput"
+      autoFocus
+      value={draft}
+      aria-label="分组名称"
+      onFocus={(event: { target: { select: () => void } }) => { event.target.select() }}
+      onChange={(event: { target: { value: string } }) => { setDraft(event.target.value) }}
+      onCompositionStart={() => { composing.current = true }}
+      onCompositionEnd={() => { composing.current = false }}
+      onClick={(event: { stopPropagation: () => void }) => { event.stopPropagation() }}
+      onDoubleClick={(event: { stopPropagation: () => void }) => { event.stopPropagation() }}
+      onKeyDown={(event: { key: string; preventDefault: () => void; stopPropagation: () => void }) => {
+        event.stopPropagation()
+        if (event.key === 'Enter' && !composing.current) {
+          event.preventDefault()
+          commit()
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          finish(null)
+        }
+      }}
+      onBlur={() => {
+        if (commitOnBlur) commit()
+        else finish(null)
+      }}
+    />
   )
 }

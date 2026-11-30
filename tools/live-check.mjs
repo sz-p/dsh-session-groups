@@ -343,15 +343,12 @@ class Cdp {
 }
 
 // Scenarios --------------------------------------------------------------------------
-/** Open the group menu on one workspace's Ungrouped row (first one when unknown). */
-function menuCreate(workspaceId) {
-  const selector = workspaceId === undefined
-    ? '[data-row-key$="::ungrouped"]'
-    : `[data-row-key="dsg-group:${workspaceId}::ungrouped"]`
+/** Click the workspace-row plus that starts a group draft. */
+function workspaceCreate() {
   return `(() => {
-  const row = document.querySelector(${JSON.stringify(selector)})
+  const row = document.querySelector('[data-row-key^="workspace:"]')
   if (row === null) return false
-  const button = [...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? '').includes('菜单'))
+  const button = [...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? '').includes('新建分组'))
   if (button === undefined) return false
   button.click()
   return true
@@ -474,13 +471,25 @@ async function run() {
     }
 
     // 2. Group CRUD ------------------------------------------------------------------
-    const groupMenuOpened = await cdp.eval(menuCreate(seed.seeded ? seed.workspaceId : undefined))
-    check('open the Ungrouped group menu', groupMenuOpened === true)
+    const ungroupedMenu = await cdp.eval(`(() => {
+      const row = document.querySelector('[data-row-key$="::ungrouped"]')
+      if (row === null) return 'missing'
+      return [...row.querySelectorAll('button')].some(b => (b.getAttribute('aria-label') ?? '').includes('菜单'))
+    })()`)
+    check('the fixed Ungrouped bucket has no more-menu button', ungroupedMenu === false, String(ungroupedMenu))
+
+    const createOpened = await cdp.eval(workspaceCreate())
     await sleep(400)
-    const menuItems = await cdp.eval(`JSON.stringify([...document.querySelectorAll('.dsg-menuItem')].map(b => b.textContent))`)
-    await cdp.eval(PICK_MENU('新建分组'))
-    await sleep(400)
-    const hadEditor = await cdp.eval(`document.querySelector('.dsg-nameInput') !== null`)
+    const draft = await cdp.eval(`(() => {
+      const row = document.querySelector('[data-group-kind="draft"]')
+      const input = row?.querySelector('.dsg-nameInput') ?? null
+      return {
+        row: row !== null,
+        input: input !== null,
+        inPlace: input !== null && input.closest('[data-row-key]') === row,
+      }
+    })()`)
+    check('workspace plus opens an in-place group draft', createOpened === true && draft.row && draft.input && draft.inPlace, JSON.stringify(draft))
     await cdp.eval(TYPE_NAME('LiveGroup'))
     await cdp.waitFor(`document.querySelectorAll('[data-group-kind="custom"]').length > 0`, 12000)
     const stateText = await cdp.eval(`fetch('dsh-session-groups/api/state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(r => r.text())`)
@@ -488,7 +497,7 @@ async function run() {
     try { stateValue = JSON.parse(stateText) } catch {}
     const created = (stateValue?.value?.groups ?? []).some((group) => group.name === 'LiveGroup')
       && (await cdp.eval(`document.querySelectorAll('[data-group-kind="custom"]').length > 0`))
-    check('create-group menu writes and renders a custom group', hadEditor && created, `editor=${hadEditor} items=${menuItems} state=${stateText}`)
+    check('the draft commits a custom group', created, `draft=${JSON.stringify(draft)} state=${stateText}`)
 
     // 3. Drag a non-blank session into it -------------------------------------------
     const dragged = await cdp.eval(`(() => {
@@ -530,17 +539,38 @@ async function run() {
     })()`)
     check('collapse hides rows but keeps the count; expand restores', collapsed && reexpanded)
 
-    // 5. Rename ----------------------------------------------------------------------
+    // 5. Rename in place -------------------------------------------------------------
     await cdp.eval(`(() => {
       const row = document.querySelector('[data-group-kind="custom"]')
       ;[...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? '').includes('菜单')).click()
       return true
     })()`)
     await sleep(300)
+    const customMenuItems = JSON.parse(await cdp.eval(`JSON.stringify([...document.querySelectorAll('.dsg-menuItem')].map(b => b.textContent))`))
     await cdp.eval(PICK_MENU('重命名'))
     await sleep(300)
+    const renameInPlace = await cdp.eval(`(() => {
+      const row = document.querySelector('[data-group-kind="custom"]')
+      const input = row?.querySelector('.dsg-nameInput') ?? null
+      if (input === null) return null
+      const field = input.getBoundingClientRect()
+      const line = row.getBoundingClientRect()
+      return {
+        sameRow: input.closest('[data-row-key]') === row,
+        insideVertically: field.top >= line.top - 1 && field.bottom <= line.bottom + 1,
+      }
+    })()`)
     await cdp.eval(TYPE_NAME('重命名组'))
     await sleep(1600)
+    check(
+      'custom group menu keeps only rename and delete',
+      customMenuItems.length === 2
+        && customMenuItems.some((text) => text.includes('重命名'))
+        && customMenuItems.some((text) => text.includes('删除分组'))
+        && !customMenuItems.some((text) => /上移|下移/.test(text)),
+      JSON.stringify(customMenuItems),
+    )
+    check('rename opens the name field in the group row', renameInPlace !== null && renameInPlace.sameRow && renameInPlace.insideVertically, JSON.stringify(renameInPlace))
     check('rename a group', await cdp.eval(`(() => {
       const row = document.querySelector('[data-group-kind="custom"]')
       return (row?.querySelector('[class*="_title"]')?.textContent ?? '') === '重命名组'
@@ -565,6 +595,47 @@ async function run() {
         && ungrouped !== null && ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]').length > 0
     })()`)
     check('delete asks first, then returns sessions to Ungrouped', hadCustomBeforeDelete && deleted && /Live|重命名/.test(confirmText ?? ''), `confirm=${confirmText ?? 'missing'}`)
+
+    // 6b. Custom-group drag reorder -------------------------------------------------
+    const createGroup = async (name) => {
+      await cdp.eval(workspaceCreate())
+      await sleep(300)
+      await cdp.eval(TYPE_NAME(name))
+      await cdp.waitFor(`[...document.querySelectorAll('[data-group-kind="custom"]')].some(n => n.textContent.includes(${JSON.stringify(name)}))`, 12000)
+    }
+    await createGroup('OrderA')
+    await createGroup('OrderB')
+    const orderBefore = JSON.parse(await cdp.eval(`JSON.stringify(
+      [...document.querySelectorAll('[data-group-kind="custom"]')].map(n => n.textContent.replace(/\\s+/g, ' ').trim())
+    )`))
+    const reorderDispatched = await cdp.eval(`(() => {
+      const rows = [...document.querySelectorAll('[data-group-kind="custom"]')]
+      if (rows.length < 2) return false
+      const source = rows[0]
+      const target = rows.at(-1)
+      const dataTransfer = new DataTransfer()
+      dataTransfer.setData('application/x-dsh-session-group', source.getAttribute('data-group-id'))
+      const rect = target.getBoundingClientRect()
+      const options = { bubbles: true, cancelable: true, dataTransfer, clientY: rect.bottom - 1 }
+      source.dispatchEvent(new DragEvent('dragstart', options))
+      target.dispatchEvent(new DragEvent('dragover', options))
+      target.dispatchEvent(new DragEvent('drop', options))
+      source.dispatchEvent(new DragEvent('dragend', options))
+      return true
+    })()`)
+    await sleep(1800)
+    const orderAfter = JSON.parse(await cdp.eval(`JSON.stringify(
+      [...document.querySelectorAll('[data-group-kind="custom"]')].map(n => n.textContent.replace(/\\s+/g, ' ').trim())
+    )`))
+    check(
+      'custom groups reorder by dragging a row around a sibling',
+      reorderDispatched === true
+        && orderBefore.length === 2
+        && orderAfter.length === 2
+        && orderAfter[0] === orderBefore[1]
+        && orderAfter[1] === orderBefore[0],
+      `before=${JSON.stringify(orderBefore)} after=${JSON.stringify(orderAfter)}`,
+    )
 
     // 7. Seat probe ------------------------------------------------------------------
     const probe = await cdp.eval(`JSON.stringify({

@@ -23,9 +23,9 @@ A live render of the plugin in a real Harness, regenerated with `pnpm shots`: un
 | Capability | Detail |
 |---|---|
 | **Two fixed groups** | Every workspace always has **Ungrouped** (no membership, not archived) and **Archived** (listed in the host's `archivedSessionIds`). The data model keeps them unrenamable and undeletable |
-| **Custom groups** | Create / rename / move up / move down / delete. Deleting only clears membership: the sessions fall back to Ungrouped and are never deleted |
+| **Custom groups** | Create from the workspace-row plus; rename / delete from the group menu; drag a group row to reorder. Deleting only clears membership: the sessions fall back to Ungrouped and are never deleted |
 | **Drag to file** | Drop a session row on a group row to file it; drop on Ungrouped to unfile; dropping on Archived or across workspaces is refused |
-| **Plus buttons** | Workspace rows and group rows both carry a chat-plus that opens a new session in that workspace / group |
+| **Plus buttons** | The workspace-row plus creates a group (name it in place); a group row's chat-plus opens a new session in that group |
 | **Fold and counts** | Clicking a group row folds / unfolds it (same as workspace rows); counts stay visible; **View options** folds or unfolds everything |
 | **Watermark and Show more** | A group folds once it exceeds its watermark; running, waiting-for-input, unread-completed and current rows raise that group's watermark to their position. The watermark only rises and resets when the user folds the group |
 | **Search** | The search box in the panel header filters the session tree by title; the takeover build keeps the upstream `sessions.search` content search and its result list |
@@ -92,6 +92,9 @@ dsh plugin --profile desktop remove @psz/dsh-session-groups
 
 ## Usage
 
+- **Create a group**: hover a workspace row → click its plus → type the name in place → Enter; Escape or blur cancels.
+- **Reorder groups**: drag a custom group row above or below another one; the fixed buckets never take part in ordering.
+- **Rename in place**: group menu → rename; the field appears in that group row's own title slot.
 - **New sessions land in Ungrouped**: the plugin only writes membership when the user explicitly moves a session; "no record" already means Ungrouped.
 - **Archiving keeps membership**: archiving only moves a session into the Archived bucket; after unarchiving it returns to its group if that group still exists.
 - **No cross-workspace moves**: the host derives a session's workspace from its `cwd`, and there is no "move this session to another workspace" API, so dragging only works inside a workspace.
@@ -135,7 +138,7 @@ The browser half is **built from the upstream repository**: `vendor/` is a byte-
 | `index.js` | Host half: group sidecar plus the plugin-owned HTTP prefix |
 | `vendor/` | Byte-for-byte upstream copy (`vendor/PROVENANCE.md`, `vendor/CHECKSUMS.json`) |
 | `overlays/vendor/ui-workspace/src/client/**` | The few changes the shipped files need (group children in the tree, group rows in the renderer, archived first click, archived shown by default) |
-| `src/features/session-groups/**` | Testable pure logic: `bucket` (bucket derivation), `render` (fold / counts / watermark), `drag` (drop decisions), `new-session` (which blank a plus files), `menu` (action set), `state` / `store` (host routes and subscriptions) |
+| `src/features/session-groups/**` | Testable pure logic: `bucket` (bucket derivation), `render` (fold / counts / watermark), `drag` (session drop decisions), `reorder` (group drag ordering), `new-session` (which blank a plus files), `menu` (action set), `state` / `store` (host routes and subscriptions) |
 | `client.js` | Hand-written client used by the `feature` fallback mode |
 | `lib/client.js` | Default entry for takeover mode (the build of `vendor` + `overlays` + `src`) |
 | `tools/` | Build (`build.mjs`), self-check (`check.mjs`), live regression (`live-check.mjs`), README screenshot (`shots.mjs`), mode switch (`mode.mjs`) |
@@ -149,7 +152,8 @@ The build has three steps: assemble `vendor/` + `src/` into `.build/`, overwrite
 - **Archived sessions open on click** (upstream refuses to open them by default).
 - **Pinning floats within the session's own group** (upstream floats to the top of the workspace); unpinning returns to the current sort order.
 - **Blank sessions show "New session" inline** (upstream leaves the row title empty and only says so in the hover card).
-- **The workspace menu gains "New group"** and drops the "New session" item upstream does not have either.
+- **The workspace-row plus creates a group** (upstream it opens a new session; group rows keep their chat-plus for sessions), and Ungrouped carries no `⋯` menu.
+- **The group menu keeps only Rename and Delete**: order moves to dragging a group row and the rename field edits in place.
 - **Row-level foreign seats** (`sidebar.session.row.leading/trailing/hover`) are rendered by this plugin from the slot registry instead of the shipped `renderSlot`: the result looks the same, but an entry that declares and renders its own child slots cannot work.
 - **Menus and dialogs are reimplemented here**: metrics match the shipped primitives, but there are no submenus and no hover-stage animation; menus have arrow-key navigation, rows do not.
 

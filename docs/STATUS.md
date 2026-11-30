@@ -34,7 +34,7 @@ the work log: what is done, what is not, and how to verify either.
 | Archived default shown as a group (reference-client behaviour) | `overlays/.../stores.ts` (`archivedFilter: 'show'`) |
 | Archived first click kept open | vendored `navigation.ts` overlay (`allowArchivedOpen`) |
 | Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.5` = `9c2670d3…` |
-| Live takeover verification on the rc.5 runtime | `pnpm live` — independent `DSH_HOME` + temporary web profile + headless Chrome/CDP; 17/17 checks pass (buckets, CRUD, drag, archived first click, Show more, scroller, keyboard, seat probe, diagnostics) |
+| Live takeover verification on the rc.5 runtime | `pnpm live` — independent `DSH_HOME` + temporary web profile + headless Chrome/CDP; 21/21 checks pass (buckets, draft creation, in-place rename, group drag reorder, session drag, archived first click, Show more, scroller, keyboard, seat probe, diagnostics) |
 | README demo screenshot | `pnpm shots` — same throwaway home, this checkout's sessions filed into three demo groups; `docs/images/sidebar-groups.png` is a 2× live render of the light theme |
 | Foreign row seats | `tests/fixtures/seat-probe` registers `sidebar.session.row.leading`; its marker renders inside the shipped session row |
 | Project session history read and digested | `docs/SESSIONS.md` (14 sessions + this iteration) |
@@ -59,11 +59,12 @@ of `pnpm release`. Run it whenever an overlay, layout or slot change lands.
 ## Acceptance test
 
 1. Reload the Web UI. Each workspace shows `未分组` (holding its sessions), any custom
-   groups, and `已归档` when it has archived sessions — each a shipped-style folder row
-   with a count and `⋯`.
-2. `未分组` → `⋯` → 新建分组 → type a name → Enter. The group appears immediately
-   (page-local write, no reload).
-3. A custom group → `⋯` → 重命名 / 上移 / 下移 / 删除分组 (delete asks first).
+   groups, and `已归档` when it has archived sessions — each a shipped-style folder row.
+   `未分组` has no `⋯`; custom groups do.
+2. Hover a workspace row → `+` → type a name in the draft group row → Enter. The group
+   appears immediately (page-local write, no reload); Esc / blur cancels.
+3. A custom group → `⋯` → 重命名 / 删除分组. Rename edits the row's own title slot;
+   delete asks first. Drag one custom group row above/below another to reorder them.
 4. Drag a session row onto a custom group row: it moves there; onto `未分组`: it
    returns; onto `已归档`: nothing happens.
 5. A group row's `+` opens a blank session that is filed into that group.
@@ -76,13 +77,13 @@ of `pnpm release`. Run it whenever an overlay, layout or slot change lands.
 ```powershell
 pnpm bundle                   # artifact (default client)
 pnpm check                    # invariants
-pnpm test                     # unit + Host contract tests (99, 0 todo)
-pnpm live                     # real Harness + headless Chrome (17 checks)
+pnpm test                     # unit + Host contract tests (107, 0 todo)
+pnpm live                     # real Harness + headless Chrome (21 checks)
 # restart DeepSeek Harness itself (not only the plugin row) after a mode/ownership
 # change, wait ~15 s, then read the append-only diagnostics:
 #   <DSH_HOME>/dsh-session-groups/.client-error
 ```
 
-Pass criteria: `check` green, tests green, `pnpm live` 17/17 for UI/slot changes, and no
+Pass criteria: `check` green, tests green, `pnpm live` 21/21 for UI/slot changes, and no
 new `render:` line. For a slot-level change also query the Slots provider:
 `sidebar.workspaces` must show this bundle's registration as `active: true`.

@@ -15,6 +15,7 @@ import { groupChildKey, deriveGroupChildren, groupLabelKey, toggleGroupWatermark
 import { resolveSessionDrop } from '../src/features/session-groups/drag.ts'
 import { pickCreatedBlank } from '../src/features/session-groups/new-session.ts'
 import { menuActions, supportsNewSession } from '../src/features/session-groups/menu.ts'
+import { moveGroupId } from '../src/features/session-groups/reorder.ts'
 import { bucketSessions } from '../src/features/session-groups/bucket.ts'
 import type { SessionRowLike } from '../src/features/session-groups/bucket.ts'
 
@@ -115,10 +116,16 @@ describe('renderer parity: group row affordances', () => {
     })).toBe('blank')
   })
 
-  it('offers create on Ungrouped, edit/move/delete on custom groups, and nothing on Archived', () => {
-    expect(menuActions('ungrouped').map((action) => action.id)).toEqual(['create'])
-    expect(menuActions('custom').map((action) => action.id)).toEqual(['rename', 'move-up', 'move-down', 'delete'])
+  it('offers no menu on fixed buckets and rename/delete on custom groups', () => {
+    expect(menuActions('ungrouped')).toEqual([])
+    expect(menuActions('custom').map((action) => action.id)).toEqual(['rename', 'delete'])
     expect(menuActions('archived')).toEqual([])
+  })
+
+  it('reorders a custom group by dropping it around a sibling, never onto a fixed bucket', () => {
+    expect(moveGroupId(['a', 'b', 'c'], 'c', 'a', 'before')).toEqual(['c', 'a', 'b'])
+    expect(moveGroupId(['a', 'b', 'c'], 'a', 'c', 'after')).toEqual(['b', 'c', 'a'])
+    expect(moveGroupId(['a', 'b', 'c'], 'a', 'a', 'before')).toBeNull()
   })
 
   it('returns the sessions of a deleted group to Ungrouped without deleting them', () => {

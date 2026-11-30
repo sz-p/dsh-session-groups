@@ -52,9 +52,9 @@ describe('pickCreatedBlank', () => {
 })
 
 describe('group-row actions', () => {
-  it('offers create on Ungrouped, edit/move/delete on custom groups, nothing on Archived', () => {
-    expect(menuActions('ungrouped').map((action) => action.id)).toEqual(['create'])
-    expect(menuActions('custom').map((action) => action.id)).toEqual(['rename', 'move-up', 'move-down', 'delete'])
+  it('offers no menu on fixed buckets and only rename/delete on a custom group', () => {
+    expect(menuActions('ungrouped')).toEqual([])
+    expect(menuActions('custom').map((action) => action.id)).toEqual(['rename', 'delete'])
     expect(menuActions('archived')).toEqual([])
   })
 })

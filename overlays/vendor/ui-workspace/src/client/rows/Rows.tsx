@@ -15,7 +15,7 @@ import clsx from 'clsx'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import {
   HoverCard, IconArchiveOutlineRegular,
-  IconFolderCloseRegular, IconFolderOpenRegular,
+  IconFolderCloseRegular, IconFolderOpenRegular, IconProjectAddOutlineRegular,
   IconNewChatOutlineRegular, IconPinFillRegular,
   IconTriangleRightFillRegular, IconUnarchiveOutlineRegular, relativeTime, StateDot, Tooltip, useRowDragPreview,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -224,6 +224,11 @@ type ProjectRowItemProps = {
   containsCurrentDescendant?: boolean
   onToggle: () => void
   onCreate: (workspaceId: WorkspaceId) => void
+  /**
+   * Copy for the create action when it is not the shipped New session button.
+   * [session-groups] the workspace-row plus creates a group, so it names that action.
+   */
+  createAction?: { readonly label: string; readonly aria: (name: string) => string } | undefined
   /** Present only for real Workspace rows in the grouped view. */
   drag?: WorkspaceRowDragProps | undefined
   /** Host account home; POSIX home-rooted hover paths display as `~`. */
@@ -269,9 +274,11 @@ function UngroupedProjectRow(props: ProjectRowItemProps) {
 /** A real Workspace's header: every action asks that Workspace's resource. */
 function WorkspaceProjectRow({ workspaceId, ...props }: ProjectRowItemProps & { workspaceId: WorkspaceId }) {
   const { useWorkspaceAccess } = props
-  const create = useWorkspaceAccess(workspaceId, 'session/create')
+  // [session-groups] The create action now opens a local group draft; it reads no
+  // Workspace resource (the sidecar is plugin-owned), so it is always offered.
+  // Reordering and the menu stay gated on the Workspace's own access.
   const actions: ProjectRowActions = {
-    create: create ? () => { props.onCreate(workspaceId) } : undefined,
+    create: () => { props.onCreate(workspaceId) },
     reorder: useWorkspaceAccess(workspaceId, 'workspace/insertBefore'),
   }
   return <ProjectRow {...props} actions={actions} />
@@ -279,7 +286,7 @@ function WorkspaceProjectRow({ workspaceId, ...props }: ProjectRowItemProps & { 
 
 function ProjectRow({
   group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
-  renderFactorySlot, useContextMenuTarget, useContextMenu,
+  createAction, renderFactorySlot, useContextMenuTarget, useContextMenu,
 }: Omit<ProjectRowItemProps, 'onCreate'> & { actions: ProjectRowActions }) {
   const { getTriggerProps } = useContextMenu()
   const drag = actions.reorder ? offeredDrag : undefined
@@ -287,6 +294,12 @@ function ProjectRow({
   const row = group
   // The ungrouped bucket has no workspace title: its label is dictionary copy.
   const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
+  // [session-groups] The action is a group draft unless the caller says otherwise.
+  const createLabel = createAction?.label ?? t('actions.newSession')
+  const createAriaLabel = createAction === undefined
+    ? t('actions.newSession.aria', { name: label })
+    : createAction.aria(label)
+  const CreateIcon = createAction === undefined ? IconNewChatOutlineRegular : IconProjectAddOutlineRegular
   const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
   const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)
   const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
@@ -329,15 +342,15 @@ function ProjectRow({
           })
         )}
         {create !== undefined && (
-          <Tooltip label={t('actions.newSession')} shortcutKeys={newShortcut?.keys} side="bottom" align="end" delayMs={500} portal>
+          <Tooltip label={createLabel} shortcutKeys={createAction === undefined ? newShortcut?.keys : undefined} side="bottom" align="end" delayMs={500} portal>
             <button
               type="button"
               className={css.iconButton}
-              aria-keyshortcuts={newShortcut?.aria}
-              aria-label={t('actions.newSession.aria', { name: label })}
+              aria-keyshortcuts={createAction === undefined ? newShortcut?.aria : undefined}
+              aria-label={createAriaLabel}
               onClick={(e) => { e.stopPropagation(); create() }}
             >
-              <IconNewChatOutlineRegular size={14} />
+              <CreateIcon size={14} />
             </button>
           </Tooltip>
         )}

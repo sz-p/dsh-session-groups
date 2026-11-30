@@ -8,7 +8,7 @@
 
 /** One actionable row in the popover. */
 export interface GroupMenuAction {
-  readonly id: 'create' | 'rename' | 'move-up' | 'move-down' | 'delete'
+  readonly id: 'rename' | 'delete'
   readonly label: string
   readonly danger?: boolean
   /** Absent when the action only needs the group's identity. */
@@ -16,19 +16,19 @@ export interface GroupMenuAction {
 }
 
 /**
- * Actions offered for one bucket kind. Fixed buckets are not editable; the ungrouped
- * bucket still offers creation, because "add a group here" belongs at the top of the
- * list a user is looking at. The archived bucket is host-owned and offers nothing.
+ * Actions offered for one bucket kind.
+ *
+ * Fixed buckets are not editable: Ungrouped and Archived own no name and no order, so
+ * they show no menu at all (a new group starts from the workspace-row plus instead).
+ * A custom group keeps only the two actions that are about the group itself; order is
+ * changed by dragging the row, not by menu entries.
  * @param kind - the bucket kind the popover belongs to.
  * @returns the actions to render, in order.
  */
 export function menuActions(kind: 'ungrouped' | 'custom' | 'archived'): GroupMenuAction[] {
-  if (kind === 'archived') return []
-  if (kind === 'ungrouped') return [{ id: 'create', label: '新建分组', needsName: true }]
+  if (kind !== 'custom') return []
   return [
     { id: 'rename', label: '重命名', needsName: true },
-    { id: 'move-up', label: '上移' },
-    { id: 'move-down', label: '下移' },
     { id: 'delete', label: '删除分组', danger: true },
   ]
 }
