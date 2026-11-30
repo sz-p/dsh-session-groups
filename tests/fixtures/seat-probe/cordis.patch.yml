@@ -1,0 +1,4 @@
+# Test fixture: one empty host row so the Loader picks up the package's client half.
+- insert:
+    - id: seat-probe
+      name: '@local/dsh-seat-probe'
