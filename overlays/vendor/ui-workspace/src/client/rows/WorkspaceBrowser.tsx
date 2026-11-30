@@ -44,6 +44,8 @@ import { SessionGroupRow } from '@session-groups/GroupRow.tsx'
 import { sessionGroupsStore } from '@session-groups/store.ts'
 import { GROUP_WATERMARK_BASE, dropGroupWatermark, toggleGroupWatermark } from '@session-groups/render.ts'
 import { resolveSessionDrop } from '@session-groups/drag.ts'
+import { supportsNewSession } from '@session-groups/menu.ts'
+import { pickCreatedBlank } from '@session-groups/new-session.ts'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
@@ -411,13 +413,12 @@ function SessionTree({
     }
     // The row startSession opens is the current blank; archived blanks are never
     // candidates (the shipped new-session flow skips them too).
-    const candidate = current !== undefined
-      && workspace.sessionIds.includes(current)
-      && list.byId[current]?.blank === true
-      && !rowState.archivedSessionIds.includes(current)
-      ? current
-      : workspace.sessionIds.find(id => list.byId[id]?.blank === true
-        && !rowState.archivedSessionIds.includes(id))
+    const candidate = pickCreatedBlank({
+      workspaceSessionIds: workspace.sessionIds,
+      isBlank: id => list.byId[id]?.blank === true,
+      isArchived: id => rowState.archivedSessionIds.includes(id as SessionId),
+      ...(current === undefined ? {} : { currentId: current }),
+    })
     if (candidate === undefined) return
     pendingBucketCreate.current = null
     void sessionGroupsStore.assign([candidate], pending.groupId)
@@ -666,7 +667,7 @@ function SessionTree({
                     return next
                   })
                 }}
-                onNewSession={kind === 'archived' || group.workspaceId === undefined
+                onNewSession={!supportsNewSession(kind) || group.workspaceId === undefined
                   ? undefined
                   : () => {
                     pendingBucketCreate.current = {

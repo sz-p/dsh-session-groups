@@ -13,8 +13,11 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { groupChildKey, deriveGroupChildren, toggleGroupWatermark, type GroupChildrenInput } from '../src/features/session-groups/render.ts'
+import { groupChildKey, deriveGroupChildren, groupLabelKey, toggleGroupWatermark, type GroupChildrenInput } from '../src/features/session-groups/render.ts'
 import { resolveSessionDrop } from '../src/features/session-groups/drag.ts'
+import { pickCreatedBlank } from '../src/features/session-groups/new-session.ts'
+import { menuActions, supportsNewSession } from '../src/features/session-groups/menu.ts'
+import { bucketSessions } from '../src/features/session-groups/bucket.ts'
 import type { SessionRowLike } from '../src/features/session-groups/bucket.ts'
 
 const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
@@ -103,10 +106,43 @@ describe('renderer parity: drag to group', () => {
 })
 
 describe('renderer parity: group row affordances', () => {
-  it.todo('offers the new-session plus on every group row and files the created session into that group')
-  it.todo('offers create on Ungrouped, edit/move/delete on custom groups, and nothing on Archived')
-  it.todo('returns the sessions of a deleted group to Ungrouped without deleting them')
-  it.todo('shows the group labels from the catalogue, including a registered Archived key')
+  it('offers the new-session plus on every group row and files the created session into that group', () => {
+    expect(supportsNewSession('ungrouped')).toBe(true)
+    expect(supportsNewSession('custom')).toBe(true)
+    expect(supportsNewSession('archived')).toBe(false)
+    expect(pickCreatedBlank({
+      workspaceSessionIds: ['old', 'blank'],
+      isBlank: id => id === 'blank',
+      isArchived: () => false,
+    })).toBe('blank')
+  })
+
+  it('offers create on Ungrouped, edit/move/delete on custom groups, and nothing on Archived', () => {
+    expect(menuActions('ungrouped').map((action) => action.id)).toEqual(['create'])
+    expect(menuActions('custom').map((action) => action.id)).toEqual(['rename', 'move-up', 'move-down', 'delete'])
+    expect(menuActions('archived')).toEqual([])
+  })
+
+  it('returns the sessions of a deleted group to Ungrouped without deleting them', () => {
+    const buckets = bucketSessions({
+      sessionIds: ['a'],
+      rows: { a: { id: 'a', updatedAt: 1 } },
+      archived: new Set(),
+      pinned: [],
+      groups: [],
+      assignments: { a: 'deleted-group' },
+      orderBy: 'updated',
+      archivedFilter: 'show',
+    })
+    expect(buckets[0]?.kind).toBe('ungrouped')
+    expect(buckets[0]?.sessions.map((session) => session.id)).toEqual(['a'])
+  })
+
+  it('shows the group labels from the catalogue, including a registered Archived key', () => {
+    expect(groupLabelKey('ungrouped')).toBe('group.ungrouped')
+    expect(groupLabelKey('archived')).toBe('row.archived')
+    expect(groupLabelKey('custom')).toBeUndefined()
+  })
 })
 
 describe('renderer parity: shipped behaviours that must survive the takeover', () => {

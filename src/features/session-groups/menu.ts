@@ -34,6 +34,19 @@ export function menuActions(kind: 'ungrouped' | 'custom' | 'archived'): GroupMen
 }
 
 /**
+ * Whether a bucket row offers the chat-plus ("new session here").
+ *
+ * Every group row does except the host-owned Archived bucket: a new session cannot be
+ * created "inside the archive", and filing a fresh blank there would immediately hide
+ * it again.
+ * @param kind - the bucket kind the row belongs to.
+ * @returns whether the row renders the plus.
+ */
+export function supportsNewSession(kind: 'ungrouped' | 'custom' | 'archived'): boolean {
+  return kind !== 'archived'
+}
+
+/**
  * Decide what an inline name draft commits.
  * @param value - raw input value.
  * @returns the trimmed name, or null when the draft is only whitespace (cancel).
