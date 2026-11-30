@@ -306,6 +306,10 @@ window.__ModuleLoader__.load({
 .dsg-iconButton{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:none;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .dsg-iconButton:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dsg-iconButton:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-alias-state-business-primary);outline-offset:-2px}
+/* The sidebar shell (ui-sidebar .scrollFade) already paints the 24px bottom fade
+   over this region; the shipped browser only keeps a 16px tail so the last row clears
+   it at scroll end. Drawing a second fade here stacks two gradients on the same band
+   and washes out the final row, so this list deliberately has none. */
 .dsg-listArea{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .dsg-list{flex:none;padding:0 0 16px}
 .dsg-section+.dsg-section{margin-top:4px}
@@ -401,7 +405,6 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
 .dsg-hoverPath{color:#cfd3d6;font-size:12px;line-height:16px;word-break:break-all}
 .dsg-hoverTime{color:#cfd3d6;font-size:12px;line-height:16px}
 .dsg-hoverStatus{display:flex;align-items:center;gap:8px;color:#adb2b8;font-size:12px;line-height:20px}
-.dsg-fade{position:sticky;bottom:0;z-index:1;height:24px;margin-top:-24px;background:linear-gradient(to bottom,transparent,var(--dsw-specific-sidebar-fill));pointer-events:none}
 /* Search/loading skeleton rows, as shipped. */
 .dsg-skeletonRow{display:flex;align-items:flex-start;gap:6px;box-sizing:border-box;min-height:48px;padding:6px 12px 7px}
 .dsg-skeletonDot{flex:none;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-bg-skeleton);animation:dsg-skeleton 2s cubic-bezier(.36,0,.64,1) infinite}
@@ -2748,7 +2751,6 @@ html:not([data-input-modality=keyboard]) .dsg-menuShortcut{display:none}
                   ),
                   collapsedGroups.__stray !== true ? model.stray.map((row) => sessionRow(row, INDENT_STEP)) : null,
                 ),
-            h('div', { className: 'dsg-fade' }),
           ),
         ),
         menuNode,
