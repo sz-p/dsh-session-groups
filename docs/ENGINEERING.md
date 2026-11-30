@@ -29,6 +29,8 @@ overlays/                    Per-file replacements applied at build time
 tools/build.mjs              Build: pristine tree + overlays -> lib/client.js
 tools/check.mjs              Self-check (manifest, artifact, patch, vendor hashes)
 tools/live-check.mjs         Real Harness + headless Chrome regression (17 checks)
+tools/shots.mjs              Real Harness + headless Chrome README screenshot
+docs/images/                 Demo screenshot embedded by README (generated, not hand-drawn)
 tests/fixtures/seat-probe/   Fixture bundle contributing one row-seat marker
 tests/                       vitest specs: bucket/render/drag/new-session/menu,
                              data layer, Host API, parity contract
@@ -46,6 +48,7 @@ pnpm bundle                  # node tools/build.mjs -> lib/client.js
 pnpm check                   # node tools/check.mjs (self-check)
 pnpm test                    # vitest run (tests/ only; see vitest.config.ts)
 pnpm live                    # real Harness + headless Chrome (tools/live-check.mjs)
+pnpm shots                   # regenerate docs/images demo screenshot (tools/shots.mjs)
 pnpm release                 # bundle + check + test
 node tools/check.mjs --write # refresh vendor checksums after a re-sync
 ```
@@ -53,6 +56,11 @@ node tools/check.mjs --write # refresh vendor checksums after a re-sync
 `tools/check.mjs` hashes vendored files after undoing Git's CRLF checkout conversion
 (`core.autocrlf=true` on Windows), so a clean checkout is not reported as an edit.
 Vitest is scoped to `tests/**/*.spec.ts`; `.agents/worktrees/**` copies are excluded.
+
+`tools/shots.mjs` reuses live-check's throwaway home: it files this checkout's own
+sessions into three demo groups through the sidecar and photographs the sidebar. It
+refuses to seed any workspace other than this checkout, so the published screenshot can
+never leak another project's session titles.
 
 Note: vitest 5 has no `basic` reporter — `--reporter=basic` fails with `ERR_LOAD_URL`.
 Use the default reporter.

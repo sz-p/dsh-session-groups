@@ -21,7 +21,7 @@
 | 构建产物 | `lib/client.js`（默认入口）已提交，构建可复现（连续两次 `node tools/build.mjs` 的 SHA-256 相同） |
 | 门禁 | `check` 7/7 通过；`vitest run` 9 个文件 99/99 通过 |
 | 插件清单 | `package.json` 的 `dsh.bundle.patch`、`dsh.client.inject`、`exports`、`engines.dsh` 完整 |
-| 展示资源 | `locale/{zh,en}.json` 的 `meta.title`/`meta.description`、`icon.svg`（合法 SVG）都在 |
+| 展示资源 | `locale/{zh,en}.json` 的 `meta.title`/`meta.description`、`icon.svg`（合法 SVG）、`docs/images/sidebar-groups.png` 演示截图（`pnpm shots` 生成）都在 |
 | 打包范围 | `npm pack --dry-run`：约 90 个文件，压缩约 300 KB / 解压约 1.2 MB，含 `lib/client.js`、补丁、locale、icon |
 | 敏感信息 | 工作树无 token、无 `.npmrc`、无个人绝对路径 |
 

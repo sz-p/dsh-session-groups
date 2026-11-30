@@ -4,7 +4,10 @@
 
 ## [Unreleased]
 
-暂无。
+### 文档
+
+- README（中/英）增补「演示」一节：分组树截图放在 `docs/images/sidebar-groups.png`。
+- 新增 `tools/shots.mjs`（`pnpm shots`）：从本仓库的会话历史播种临时 `DSH_HOME`，启动真实 Harness 并重新生成上述截图。
 
 ## [0.3.0] - 2026-11-30
 

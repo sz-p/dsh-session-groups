@@ -12,6 +12,12 @@
 
 > 本项目是社区插件，与 DeepSeek 官方无隶属关系。浏览器半边基于上游原仓库 `@deepseek-ai/dsh-client-ui-workspace` 构建，见[架构](#架构)与[许可](#许可与第三方代码)。
 
+## 演示
+
+插件在真实 Harness 里的渲染，可用 `pnpm shots` 重新生成：工作区下面是「未分组」、三个自定义分组和「已归档」；分组计数常显，置顶会话浮在组内最前，超过水位线的「交互细节」只铺 5 行再给一个「展开其余 2 个会话」。
+
+[![侧栏：工作区 dsh-session-groups 下面是未分组、侧栏与分组、交互细节、发布与文档四个分组，最后是已归档；分组行带计数，置顶会话带图钉，交互细节给出「展开其余 2 个会话」](docs/images/sidebar-groups.png)](docs/images/sidebar-groups.png)
+
 ## 功能
 
 | 能力 | 说明 |
@@ -100,7 +106,7 @@ dsh plugin --profile desktop remove @sz-p/dsh-session-groups
 | `src/features/session-groups/**` | 可测的纯逻辑：`bucket`（桶推导）、`render`（折叠 / 计数 / 水位线）、`drag`（拖入决策）、`new-session`（加号归组）、`menu`（动作集）、`state` / `store`（宿主路由与订阅） |
 | `client.js` | `feature` 回退模式用的手写客户端 |
 | `lib/client.js` | takeover 模式的默认入口（= `vendor` + `overlays` + `src` 的构建产物） |
-| `tools/` | 构建（`build.mjs`）、自检（`check.mjs`）、实机回归（`live-check.mjs`）、模式切换（`mode.mjs`） |
+| `tools/` | 构建（`build.mjs`）、自检（`check.mjs`）、实机回归（`live-check.mjs`）、README 截图（`shots.mjs`）、模式切换（`mode.mjs`） |
 
 构建分三步：把 `vendor/` + `src/` 组装到 `.build/` → 用 `overlays/` 同路径覆盖 → esbuild 以 CommonJS 打成浏览器包、lightningcss 编译 `*.module.css`，最后包装进 DSH 的 loader 闭包工厂。外部依赖只有宿主自带的 5 个：`@deepseek-ai/cordis`、`@deepseek-ai/dsh-client-store`、`@deepseek-ai/dsh-client-ui-primitives`、`react`、`react/jsx-runtime`。
 
@@ -123,11 +129,12 @@ pnpm bundle     # 重建 lib/client.js（默认入口）
 pnpm check      # 清单、产物、overlay、vendor 校验和、inject 与 disable 冲突
 pnpm test       # vitest：分组推导 / 渲染模型 / 拖拽 / 数据层 / 宿主契约
 pnpm live       # 真实 Harness + 无头 Chrome 的实机回归（Windows Desktop 环境）
+pnpm shots      # 重新生成 README 的演示截图（docs/images/）
 pnpm release    # bundle + check + test
 node tools/mode.mjs status   # 当前入口与官方行应有的状态
 ```
 
-`pnpm live` 会从 `~/.dsh` 播种一个临时 `DSH_HOME`，用独立端口启动真实 Harness，加无头 Chrome/CDP 跑分组 CRUD、拖拽、归档、滚动、键盘与外部槽位探针等断言；它需要本机有 DSH Desktop 与 Chrome/Edge，因此不在 `pnpm release` 里。想回到官方侧栏 + 手写客户端：`node tools/mode.mjs feature`，把 `exports["./client"]` 指回 `./client.js`，并删掉补丁里的 `ui-workspace` disable。
+`pnpm live` 会从 `~/.dsh` 播种一个临时 `DSH_HOME`，用独立端口启动真实 Harness，加无头 Chrome/CDP 跑分组 CRUD、拖拽、归档、滚动、键盘与外部槽位探针等断言；它需要本机有 DSH Desktop 与 Chrome/Edge，因此不在 `pnpm release` 里。`pnpm shots` 复用同一套临时 home，把本仓库自己的会话归入三个演示分组后拍一张侧栏截图到 `docs/images/`（同样需要 Desktop 与 Chrome/Edge，且不会写真实的 `~/.dsh`）。想回到官方侧栏 + 手写客户端：`node tools/mode.mjs feature`，把 `exports["./client"]` 指回 `./client.js`，并删掉补丁里的 `ui-workspace` disable。
 
 ## 兼容性与风险
 
@@ -154,8 +161,9 @@ src/features/session-groups/   分组纯逻辑与组件
 overlays/                对 vendor 文件的同路径覆盖
 vendor/                  上游源码逐字节拷贝
 tests/                   vitest 规格与外部槽位探针 fixture
-tools/                   构建、自检、实机回归、模式切换
+tools/                   构建、自检、实机回归、README 截图、模式切换
 docs/                    工程 / 状态 / 测试计划 / 上游基线 / 会话纪要
+docs/images/             README 演示截图（`pnpm shots` 生成）
 ```
 
 ## 文档

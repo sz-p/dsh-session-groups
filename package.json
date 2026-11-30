@@ -55,6 +55,7 @@
     "check": "node tools/check.mjs",
     "test": "vitest run",
     "live": "node tools/live-check.mjs",
+    "shots": "node tools/shots.mjs",
     "release": "node tools/build.mjs && node tools/check.mjs && vitest run",
     "prepublishOnly": "node tools/build.mjs && node tools/check.mjs && vitest run"
   },
