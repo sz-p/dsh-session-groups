@@ -19,7 +19,7 @@ import { transform } from 'lightningcss'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const BUILD = join(ROOT, '.build')
-const PLUGIN_ID = '@local/dsh-session-groups'
+const PLUGIN_ID = '@sz-p/dsh-session-groups'
 
 /** Runtime externals the shipped ui-workspace bundle also requires. */
 const EXTERNALS = [

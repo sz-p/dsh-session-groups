@@ -24,4 +24,4 @@
   disabled: true
 - insert:
     - id: session-groups
-      name: '@local/dsh-session-groups'
+      name: '@sz-p/dsh-session-groups'

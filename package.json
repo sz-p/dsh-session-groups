@@ -1,9 +1,26 @@
 {
-  "name": "@local/dsh-session-groups",
+  "name": "@sz-p/dsh-session-groups",
   "version": "0.3.0",
-  "private": true,
   "type": "module",
   "description": "Session groups under every workspace in the Harness sidebar, with fixed Ungrouped and Archived buckets.",
+  "license": "MIT",
+  "author": "sz-p",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sz-p/dsh-session-groups.git"
+  },
+  "homepage": "https://github.com/sz-p/dsh-session-groups#readme",
+  "bugs": {
+    "url": "https://github.com/sz-p/dsh-session-groups/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "deepseek-harness",
+    "session-groups",
+    "sidebar",
+    "workspace"
+  ],
   "exports": {
     ".": "./index.js",
     "./client": "./lib/client.js",
@@ -26,6 +43,7 @@
     "vitest.config.ts",
     "README.md",
     "README.en.md",
+    "CHANGELOG.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -37,7 +55,8 @@
     "check": "node tools/check.mjs",
     "test": "vitest run",
     "live": "node tools/live-check.mjs",
-    "release": "node tools/build.mjs && node tools/check.mjs && vitest run"
+    "release": "node tools/build.mjs && node tools/check.mjs && vitest run",
+    "prepublishOnly": "node tools/build.mjs && node tools/check.mjs && vitest run"
   },
   "dsh": {
     "bundle": {
@@ -63,7 +82,10 @@
       ]
     }
   },
-  "license": "MIT",
+  "packageManager": "pnpm@12.3.4",
+  "publishConfig": {
+    "access": "public"
+  },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "lightningcss": "^1.33.0",
