@@ -588,10 +588,12 @@ async function run() {
     })()`)
     check('collapse hides rows but keeps the count; expand restores', collapsed && reexpanded)
 
-    // 5. Rename in place -------------------------------------------------------------
-    await cdp.eval(`(() => {
+    // 5. Rename in place (opened from the group row's right-click menu) --------------
+    const renameMenuOpened = await cdp.eval(`(() => {
       const row = document.querySelector('[data-group-kind="custom"]')
-      ;[...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? '').includes('菜单')).click()
+      if (row === null) return false
+      const rect = row.getBoundingClientRect()
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect.left + 40, clientY: rect.top + 16 }))
       return true
     })()`)
     await sleep(300)
@@ -619,8 +621,9 @@ async function run() {
     await cdp.eval(TYPE_NAME('重命名组'))
     await sleep(1600)
     check(
-      'custom group menu keeps only rename and delete',
-      customMenuItems.length === 2
+      'right-click opens the group menu with only rename and delete',
+      renameMenuOpened === true
+        && customMenuItems.length === 2
         && customMenuItems.some((text) => text.includes('重命名'))
         && customMenuItems.some((text) => text.includes('删除分组'))
         && !customMenuItems.some((text) => /上移|下移/.test(text)),

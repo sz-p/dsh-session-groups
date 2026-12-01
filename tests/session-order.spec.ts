@@ -46,6 +46,29 @@ describe('moveSessionInOrder', () => {
     expect(moveSessionInOrder(['p1', 'a1'], rows, 'p1', 'a1', 'after', false)).toBeNull()
   })
 
+  it('reorders inside the pinned block when both rows are pinned', () => {
+    const rows: SessionOrderRow[] = [{ id: 'p1', pinned: true }, { id: 'p2', pinned: true }]
+    expect(moveSessionInOrder(['p1', 'p2', 'a1'], rows, 'p1', 'p2', 'after', true))
+      .toEqual(['p2', 'p1', 'a1'])
+  })
+
+  it('moves a row to the head and to the tail of the full order', () => {
+    expect(moveSessionInOrder(fullOrder, bucketRows, 'a3', 'a1', 'before', false)?.[2]).toBe('a3')
+    expect(moveSessionInOrder(fullOrder, bucketRows, 'a1', 'a3', 'after', false)?.at(-2)).toBe('a1')
+  })
+
+  it('rejects a target that is not one of the bucket rows', () => {
+    expect(moveSessionInOrder(fullOrder, bucketRows, 'a1', 'u1', 'after', false)).toBeNull()
+  })
+
+  it('keeps a blank target after the moved row when the caller normalizes the half', () => {
+    const rows: SessionOrderRow[] = [{ id: 'a1' }, { id: 'blank', blank: true }]
+    expect(moveSessionInOrder(['a1', 'blank', 'a2'], rows, 'a1', 'blank', 'after', false))
+      .toEqual(['blank', 'a1', 'a2'])
+    expect(moveSessionInOrder(['a2', 'a1', 'blank'], rows, 'a1', 'blank', 'after', false))
+      .toEqual(['a2', 'blank', 'a1'])
+  })
+
   it('rejects ids outside the full order, such as another workspace\'s session', () => {
     expect(moveSessionInOrder(fullOrder, bucketRows, 'other', 'a1', 'before', false)).toBeNull()
     expect(moveSessionInOrder(fullOrder, bucketRows, 'a1', 'other', 'after', false)).toBeNull()

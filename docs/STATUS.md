@@ -27,14 +27,15 @@ the work log: what is done, what is not, and how to verify either.
 | New-session plus (which blank to file, archived blanks skipped) and per-kind actions | `tests/new-session.spec.ts`, 8/8 |
 | Browser data layer (route caller, store, conflict adoption) | `tests/store.spec.ts`, 11/11 |
 | Host API contract (sidecar, naming, revision guard, trust, persistence) | `tests/host.spec.ts`, 14/14 |
-| Group popover contract (actions per bucket kind, name draft) | `tests/menu.spec.ts`, 5/5 |
-| User-visible parity contract | `tests/parity.spec.ts`, 15 real + 4 `todo` |
+| Group popover contract (actions per bucket kind, workspace-menu anatomy, name draft) | `tests/menu.spec.ts`, 6/6 |
+| Session-row reorder inside a bucket (full workspace order, other buckets untouched, pinned/blank refusals) | `tests/session-order.spec.ts`, 10/10 |
+| User-visible parity contract | `tests/parity.spec.ts`, 17 real + 4 live |
 | Renderer wiring: every real workspace derives its fixed Ungrouped bucket, custom groups, Archived (when visible), fold state and watermark | `overlays/.../tree.ts` + `WorkspaceBrowser.tsx`; build + static checks |
-| Group rows: shipped project-row markup/indent, count, plus, popover, delete confirm, drop zone | `SessionGroupRow`, build |
+| Group rows: shipped project-row markup/indent, count, plus, popover, immediate delete, drop zone | `SessionGroupRow`, build |
 | Archived default shown as a group (reference-client behaviour) | `overlays/.../stores.ts` (`archivedFilter: 'show'`) |
 | Archived first click kept open | vendored `navigation.ts` overlay (`allowArchivedOpen`) |
 | Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.5` = `9c2670d3…` |
-| Live takeover verification on the rc.5 runtime | `pnpm live` — independent `DSH_HOME` + temporary web profile + headless Chrome/CDP; 23/23 checks pass (buckets, draft creation, in-place rename, group drag reorder, session reorder inside a bucket, immediate delete, group-menu anatomy, archived first click, Show more, scroller, keyboard, seat probe, diagnostics) |
+| Live takeover verification on the rc.5 runtime | `pnpm live` — independent `DSH_HOME` + temporary web profile + headless Chrome/CDP; 23/23 checks pass (buckets, draft creation, right-click group menu with icon/separator anatomy, in-place rename, group drag reorder, session reorder inside a bucket, immediate delete, archived first click, Show more, scroller, keyboard, seat probe, diagnostics) |
 | README demo screenshot | `pnpm shots` — same throwaway home, this checkout's sessions filed into three demo groups; `docs/images/sidebar-groups.png` is a 2× live render of the light theme |
 | Foreign row seats | `tests/fixtures/seat-probe` registers `sidebar.session.row.leading`; its marker renders inside the shipped session row |
 | Project session history read and digested | `docs/SESSIONS.md` (14 sessions + this iteration) |
@@ -78,7 +79,7 @@ of `pnpm release`. Run it whenever an overlay, layout or slot change lands.
 ```powershell
 pnpm bundle                   # artifact (default client)
 pnpm check                    # invariants
-pnpm test                     # unit + Host contract tests (113, 0 todo)
+pnpm test                     # unit + Host contract tests (119, 0 todo)
 pnpm live                     # real Harness + headless Chrome (23 checks)
 # restart DeepSeek Harness itself (not only the plugin row) after a mode/ownership
 # change, wait ~15 s, then read the append-only diagnostics:

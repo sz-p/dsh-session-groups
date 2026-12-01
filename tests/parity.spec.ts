@@ -16,6 +16,7 @@ import { resolveSessionDrop } from '../src/features/session-groups/drag.ts'
 import { pickCreatedBlank } from '../src/features/session-groups/new-session.ts'
 import { menuActions, supportsNewSession } from '../src/features/session-groups/menu.ts'
 import { moveGroupId } from '../src/features/session-groups/reorder.ts'
+import { moveSessionInOrder } from '../src/features/session-groups/session-order.ts'
 import { bucketSessions } from '../src/features/session-groups/bucket.ts'
 import type { SessionRowLike } from '../src/features/session-groups/bucket.ts'
 
@@ -119,6 +120,7 @@ describe('renderer parity: group row affordances', () => {
   it('offers no menu on fixed buckets and rename/delete on custom groups', () => {
     expect(menuActions('ungrouped')).toEqual([])
     expect(menuActions('custom').map((action) => action.id)).toEqual(['rename', 'delete'])
+    expect(menuActions('custom')[1]).toMatchObject({ danger: true, separatorBefore: true })
     expect(menuActions('archived')).toEqual([])
   })
 
@@ -126,6 +128,14 @@ describe('renderer parity: group row affordances', () => {
     expect(moveGroupId(['a', 'b', 'c'], 'c', 'a', 'before')).toEqual(['c', 'a', 'b'])
     expect(moveGroupId(['a', 'b', 'c'], 'a', 'c', 'after')).toEqual(['b', 'c', 'a'])
     expect(moveGroupId(['a', 'b', 'c'], 'a', 'a', 'before')).toBeNull()
+  })
+
+  it('reorders a session inside its bucket while other buckets keep their relative order', () => {
+    const rows = [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }]
+    expect(moveSessionInOrder(['u1', 'u2', 'a1', 'a2', 'a3', 'u3'], rows, 'a3', 'a1', 'before', false))
+      .toEqual(['u1', 'u2', 'a3', 'a1', 'a2', 'u3'])
+    expect(moveSessionInOrder(['u1', 'u2', 'a1', 'a2', 'a3', 'u3'], rows, 'a1', 'a3', 'after', false))
+      .toEqual(['u1', 'u2', 'a2', 'a3', 'a1', 'u3'])
   })
 
   it('returns the sessions of a deleted group to Ungrouped without deleting them', () => {

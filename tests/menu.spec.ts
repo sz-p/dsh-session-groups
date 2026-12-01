@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Group-row popover contract.
  *
  * A custom group offers only the two actions about the group itself; order is changed
@@ -17,6 +17,13 @@ describe('menuActions', () => {
   it('offers rename and delete on a custom group, and nothing about ordering', () => {
     expect(menuActions('custom').map((action) => action.id)).toEqual(['rename', 'delete'])
     expect(menuActions('custom').find((action) => action.id === 'delete')?.danger).toBe(true)
+  })
+
+  it('carries the workspace-menu anatomy: rename first, a separated danger delete after it', () => {
+    expect(menuActions('custom')).toEqual([
+      { id: 'rename', label: '重命名', needsName: true },
+      { id: 'delete', label: '删除分组', danger: true, separatorBefore: true },
+    ])
   })
 
   it('offers nothing on the host-owned Archived bucket', () => {
