@@ -473,6 +473,10 @@ async function run() {
     const dismissed = await dismissOverlays(cdp)
     check('first-run onboarding was dismissed', dismissed === true)
     await sleep(800)
+    // The sidebar can be rail-collapsed at the default 764px window; keep it wide so
+    // the group menu opens on-screen and its hover state is reachable.
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+    await sleep(500)
     await cdp.waitFor(`document.querySelector('[data-row-key^="dsg-group:"]') !== null`, 30000)
     if (seed.seeded) await cdp.waitFor(`document.querySelector('[data-row-key$="::archived"]') !== null`, 20000)
     // The seeded sessions can arrive after the first workspace header; the group must
@@ -593,7 +597,13 @@ async function run() {
       const row = document.querySelector('[data-group-kind="custom"]')
       if (row === null) return false
       const rect = row.getBoundingClientRect()
-      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect.left + 40, clientY: rect.top + 16 }))
+      // Keep the synthetic menu inside the viewport so its items are hit-testable.
+      row.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: Math.max(8, Math.min(rect.left + 40, window.innerWidth - 168)),
+        clientY: Math.max(8, Math.min(rect.top + 16, window.innerHeight - 120)),
+      }))
       return true
     })()`)
     await sleep(300)
@@ -605,6 +615,34 @@ async function run() {
         separators: menu?.querySelectorAll('.dsg-menuSeparator').length ?? 0,
       }
     })()`)
+    const customMenuMetrics = JSON.parse(await cdp.eval(`(() => {
+      const menu = document.querySelector('.dsg-menu')
+      const item = menu?.querySelector('.dsg-menuItem')
+      if (menu === null || item === null || item === undefined) return null
+      const cs = getComputedStyle(menu)
+      const ci = getComputedStyle(item)
+      return JSON.stringify({ width: cs.width, minWidth: cs.minWidth, radius: cs.borderRadius, itemHeight: ci.height, itemRadius: ci.borderRadius, gap: ci.gap })
+    })()`))
+    const groupDangerRect = await cdp.eval(`(() => {
+      const menu = document.querySelector('.dsg-menu')
+      const danger = menu === null ? undefined : [...menu.querySelectorAll('.dsg-menuItem')].find(b => (b.textContent ?? '').includes('删除'))
+      if (danger === undefined) return null
+      const rect = danger.getBoundingClientRect()
+      return JSON.stringify({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 })
+    })()`)
+    let customMenuDangerHover = null
+    if (groupDangerRect !== null) {
+      const point = JSON.parse(groupDangerRect)
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y })
+      await sleep(250)
+      customMenuDangerHover = JSON.parse(await cdp.eval(`(() => {
+        const menu = document.querySelector('.dsg-menu')
+        const danger = menu === null ? undefined : [...menu.querySelectorAll('.dsg-menuItem')].find(b => (b.textContent ?? '').includes('删除'))
+        if (danger === undefined) return null
+        const cs = getComputedStyle(danger)
+        return JSON.stringify({ background: cs.backgroundColor, color: cs.color })
+      })()`))
+    }
     await cdp.eval(PICK_MENU('重命名'))
     await sleep(300)
     const renameInPlace = await cdp.eval(`(() => {
@@ -629,7 +667,20 @@ async function run() {
         && !customMenuItems.some((text) => /上移|下移/.test(text)),
       JSON.stringify(customMenuItems),
     )
-    check('group menu uses the workspace menu icon / separator anatomy', customMenuShape.icons === 2 && customMenuShape.separators === 1, JSON.stringify(customMenuShape))
+    check(
+      'group menu matches the workspace menu width, radius, icons and danger hover',
+      customMenuShape.icons === 2
+        && customMenuShape.separators === 1
+        && customMenuMetrics !== null
+        && customMenuMetrics.width === '144px'
+        && customMenuMetrics.radius === '16px'
+        && customMenuMetrics.itemHeight === '34px'
+        && customMenuMetrics.itemRadius === '12px'
+        && customMenuDangerHover !== null
+        && customMenuDangerHover.color === 'rgb(236, 19, 19)'
+        && /0\.05\)$/.test(customMenuDangerHover.background),
+      JSON.stringify({ shape: customMenuShape, menu: customMenuMetrics, hover: customMenuDangerHover }),
+    )
     check('rename opens the name field in the group row', renameInPlace !== null && renameInPlace.sameRow && renameInPlace.insideVertically, JSON.stringify(renameInPlace))
     check('rename a group', await cdp.eval(`(() => {
       const row = document.querySelector('[data-group-kind="custom"]')

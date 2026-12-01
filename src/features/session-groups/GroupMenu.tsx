@@ -17,12 +17,13 @@ export type { GroupMenuAction } from './menu.ts'
 
 const CSS_TEXT = `
 .dsg-menuBackdrop{position:fixed;inset:0;z-index:60}
-.dsg-menu{position:fixed;z-index:61;min-width:176px;padding:4px;border-radius:8px;background:var(--dsw-specific-menu-fill,rgba(44,44,46,.98));box-shadow:var(--dsw-shadow-lv3,0 8px 24px rgba(0,0,0,.36));display:flex;flex-direction:column;gap:2px}
-.dsg-menuItem{display:flex;align-items:center;gap:8px;min-height:32px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary,#eee);font-size:13px;line-height:20px;text-align:left;cursor:pointer}
+.dsg-menu{position:fixed;z-index:61;min-width:144px;padding:4px;border-radius:16px;background:var(--dsw-specific-menu-fill,rgba(44,44,46,.98));box-shadow:var(--dsw-shadow-lv3,0 8px 24px rgba(0,0,0,.36));display:flex;flex-direction:column;gap:2px}
+.dsg-menuItem{display:flex;align-items:center;gap:6px;min-height:34px;padding:6px 8px;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-primary,#eee);font-size:13px;line-height:20px;text-align:left;cursor:pointer}
 .dsg-menuItem:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08))}
-.dsg-menuItem[data-danger=true]{color:var(--dsw-alias-label-error,#ff6b6b)}
+.dsg-menuItem[data-danger=true]{color:var(--dsw-alias-state-error-primary,#ec1313)}
+.dsg-menuItem[data-danger=true]:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ec1313) 5%,transparent)}
 .dsg-menuItemIcon{flex:none;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary,#8a8f98)}
-.dsg-menuItem[data-danger=true] .dsg-menuItemIcon{color:var(--dsw-alias-label-error,#ff6b6b)}
+.dsg-menuItem[data-danger=true] .dsg-menuItemIcon{color:var(--dsw-alias-state-error-primary,#ec1313)}
 .dsg-menuSeparator{height:1px;margin:3px 6px;background:var(--dsw-alias-border-secondary,rgba(255,255,255,.12))}
 .dsg-nameInput{width:100%;min-width:0;box-sizing:border-box;height:24px;padding:0 4px;border:0.5px solid var(--dsw-alias-border-l4,rgba(255,255,255,.22));border-radius:var(--dsw-radius-sm,4px);background:var(--dsw-alias-button-elevated-fill,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eee);font-size:14px;line-height:20px;outline:none}
 .dsg-nameInput:focus{border-color:var(--dsw-alias-state-business-primary,#5b8bff)}
