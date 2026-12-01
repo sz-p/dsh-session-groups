@@ -11,6 +11,8 @@ export interface GroupMenuAction {
   readonly id: 'rename' | 'delete'
   readonly label: string
   readonly danger?: boolean
+  /** Draw the shipped menu's dividing rule above this entry. */
+  readonly separatorBefore?: boolean
   /** Absent when the action only needs the group's identity. */
   readonly needsName?: boolean
 }
@@ -29,7 +31,7 @@ export function menuActions(kind: 'ungrouped' | 'custom' | 'archived'): GroupMen
   if (kind !== 'custom') return []
   return [
     { id: 'rename', label: '重命名', needsName: true },
-    { id: 'delete', label: '删除分组', danger: true },
+    { id: 'delete', label: '删除分组', danger: true, separatorBefore: true },
   ]
 }
 

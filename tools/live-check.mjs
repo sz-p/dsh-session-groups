@@ -346,7 +346,14 @@ class Cdp {
 /** Click the workspace-row plus that starts a group draft. */
 function workspaceCreate() {
   return `(() => {
-  const row = document.querySelector('[data-row-key^="workspace:"]')
+  // Prefer the workspace of an Ungrouped bucket that already carries session rows:
+  // the group and the drag source must belong to the same workspace.
+  const busy = [...document.querySelectorAll('[data-group-kind="ungrouped"]')]
+    .find(candidate => candidate.parentElement.querySelectorAll('[data-row-key^="session:"]').length > 0)
+  const workspaceId = busy?.getAttribute('data-row-key')?.slice('dsg-group:'.length).split('::')[0]
+  const row = workspaceId === undefined
+    ? document.querySelector('[data-row-key^="workspace:"]')
+    : document.querySelector('[data-row-key="workspace:' + workspaceId + '"]')
   if (row === null) return false
   const button = [...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? '').includes('新建分组'))
   if (button === undefined) return false
@@ -370,6 +377,12 @@ const TYPE_NAME = (name) => `(() => {
   input.dispatchEvent(new Event('input', { bubbles: true }))
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   return true
+})()`
+
+/** The first Ungrouped bucket that actually carries session rows. */
+const POPULATED_UNGROUPED = `(() => {
+  const rows = [...document.querySelectorAll('[data-group-kind="ungrouped"]')]
+  return rows.find(row => row.parentElement.querySelectorAll('[data-row-key^="session:"]').length > 0) ?? null
 })()`
 
 const GROUP_TEXT = `JSON.stringify([...document.querySelectorAll('[data-row-key^="dsg-group:"]')].map(n => ({
@@ -462,6 +475,12 @@ async function run() {
     await sleep(800)
     await cdp.waitFor(`document.querySelector('[data-row-key^="dsg-group:"]') !== null`, 30000)
     if (seed.seeded) await cdp.waitFor(`document.querySelector('[data-row-key$="::archived"]') !== null`, 20000)
+    // The seeded sessions can arrive after the first workspace header; the group must
+    // be created in a workspace whose Ungrouped bucket actually holds rows.
+    await cdp.waitFor(`[...document.querySelectorAll('[data-row-key^="workspace:"]')].some(row => {
+      const ungrouped = row.parentElement.querySelector('[data-row-key$="::ungrouped"]')
+      return ungrouped !== null && ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]').length > 0
+    })`, 30000)
 
     // 1. Buckets ---------------------------------------------------------------------
     const groups = JSON.parse(await cdp.eval(GROUP_TEXT))
@@ -502,25 +521,55 @@ async function run() {
     // 3. Drag a non-blank session into it -------------------------------------------
     const dragged = await cdp.eval(`(() => {
       const titleOf = node => (node.querySelector('[class*="_title"]')?.textContent ?? '').trim()
-      const rows = [...document.querySelectorAll('[data-row-key^="session:"]')]
-      const source = rows.find(n => !n.className.includes('archived') && titleOf(n) !== '新会话')
       const target = document.querySelector('[data-group-kind="custom"]')
-      if (source === undefined || target === null) return null
+      if (target === null) return null
+      const targetKey = target.getAttribute('data-row-key')
+      const workspaceId = targetKey.slice('dsg-group:'.length).split('::')[0]
+      const ungrouped = document.querySelector('[data-row-key="dsg-group:' + workspaceId + '::ungrouped"]')
+      if (ungrouped === null) return null
+      const source = [...ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]')]
+        .find(n => !n.className.includes('archived') && titleOf(n) !== '新会话')
+      if (source === undefined) return null
       const id = source.getAttribute('data-row-key').slice('session:'.length)
       const dataTransfer = new DataTransfer()
       dataTransfer.setData('text/plain', id)
-      for (const type of ['dragstart', 'dragover', 'drop']) {
-        (type === 'dragstart' ? source : target).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }))
-      }
-      return { id, target: target.getAttribute('data-row-key') }
+      window.__dsgDrag = dataTransfer
+      source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }))
+      return { id, target: targetKey, workspaceId }
     })()`)
+    await sleep(500)
+    if (dragged !== null) {
+      await cdp.eval(`(() => {
+        const target = document.querySelector(${JSON.stringify(`[data-row-key="${dragged.target}"]`)})
+        const source = document.querySelector(${JSON.stringify(`[data-row-key="session:${dragged.id}"]`)})
+        if (target === null) return false
+        const dataTransfer = window.__dsgDrag instanceof DataTransfer ? window.__dsgDrag : new DataTransfer()
+        dataTransfer.setData('text/plain', ${JSON.stringify(dragged.id)})
+        const rect = target.getBoundingClientRect()
+        const options = { bubbles: true, cancelable: true, dataTransfer, clientY: rect.top + rect.height / 2 }
+        target.dispatchEvent(new DragEvent('dragover', options))
+        target.dispatchEvent(new DragEvent('drop', options))
+        source?.dispatchEvent(new DragEvent('dragend', options))
+        return true
+      })()`)
+    }
     await sleep(1800)
     const dragLanded = dragged === null ? false : await cdp.eval(`(() => {
       const target = document.querySelector(${JSON.stringify(`[data-row-key="${dragged.target}"]`)})
       const wrapper = target?.parentElement
       return wrapper !== undefined && wrapper.querySelectorAll('[data-row-key^="session:"]').length === 1
     })()`)
-    check('drag a session into a custom group', dragged !== null && dragLanded, dragged === null ? 'source/target missing' : '')
+    const dragDetail = dragged === null ? 'source/target missing' : JSON.stringify({
+      source: dragged.id,
+      target: dragged.target,
+      landed: dragLanded,
+      targetRows: await cdp.eval(`(() => {
+        const target = document.querySelector(${JSON.stringify(`[data-row-key="${dragged.target}"]`)})
+        return target === null ? -1 : target.parentElement.querySelectorAll('[data-row-key^="session:"]').length
+      })()`),
+      state: await cdp.eval(`fetch('dsh-session-groups/api/state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(r => r.text())`),
+    })
+    check('drag a session into a custom group', dragged !== null && dragLanded, dragDetail)
 
     // 4. Collapse keeps the count ----------------------------------------------------
     await cdp.eval(`document.querySelector('[data-group-kind="custom"]').click()`)
@@ -547,6 +596,13 @@ async function run() {
     })()`)
     await sleep(300)
     const customMenuItems = JSON.parse(await cdp.eval(`JSON.stringify([...document.querySelectorAll('.dsg-menuItem')].map(b => b.textContent))`))
+    const customMenuShape = await cdp.eval(`(() => {
+      const menu = document.querySelector('.dsg-menu')
+      return {
+        icons: menu?.querySelectorAll('.dsg-menuItemIcon svg').length ?? 0,
+        separators: menu?.querySelectorAll('.dsg-menuSeparator').length ?? 0,
+      }
+    })()`)
     await cdp.eval(PICK_MENU('重命名'))
     await sleep(300)
     const renameInPlace = await cdp.eval(`(() => {
@@ -570,6 +626,7 @@ async function run() {
         && !customMenuItems.some((text) => /上移|下移/.test(text)),
       JSON.stringify(customMenuItems),
     )
+    check('group menu uses the workspace menu icon / separator anatomy', customMenuShape.icons === 2 && customMenuShape.separators === 1, JSON.stringify(customMenuShape))
     check('rename opens the name field in the group row', renameInPlace !== null && renameInPlace.sameRow && renameInPlace.insideVertically, JSON.stringify(renameInPlace))
     check('rename a group', await cdp.eval(`(() => {
       const row = document.querySelector('[data-group-kind="custom"]')
@@ -585,16 +642,82 @@ async function run() {
     })()`)
     await sleep(300)
     await cdp.eval(PICK_MENU('删除分组'))
-    await sleep(300)
-    const confirmText = await cdp.eval(`document.querySelector('.dsg-confirmText')?.textContent ?? null`)
-    await cdp.eval(`document.querySelector('.dsg-confirmDanger').click()`)
     await sleep(1600)
-    const deleted = await cdp.eval(`(() => {
-      const ungrouped = document.querySelector('[data-row-key$="::ungrouped"]')
-      return document.querySelectorAll('[data-group-kind="custom"]').length === 0
-        && ungrouped !== null && ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]').length > 0
+    const deleteShape = await cdp.eval(`(() => {
+      const ungrouped = ${POPULATED_UNGROUPED}
+      return {
+        custom: document.querySelectorAll('[data-group-kind="custom"]').length,
+        confirm: document.querySelector('.dsg-confirm') !== null,
+        rows: ungrouped === null ? 0 : ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]').length,
+      }
     })()`)
-    check('delete asks first, then returns sessions to Ungrouped', hadCustomBeforeDelete && deleted && /Live|重命名/.test(confirmText ?? ''), `confirm=${confirmText ?? 'missing'}`)
+    check(
+      'delete removes the group immediately and returns sessions to Ungrouped',
+      hadCustomBeforeDelete && deleteShape.custom === 0 && deleteShape.confirm === false && deleteShape.rows > 0,
+      JSON.stringify({
+        ...deleteShape,
+        state: await cdp.eval(`fetch('dsh-session-groups/api/state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(r => r.text())`),
+        bucket: await cdp.eval(`(() => {
+          const row = document.querySelector('[data-row-key$="::ungrouped"]')
+          return row === null ? 'no ungrouped' : row.parentElement.outerHTML.slice(0, 500)
+        })()`),
+      }),
+    )
+
+    // 6a. Session-row drag reorder inside a bucket ----------------------------------
+    const reorderBefore = JSON.parse(await cdp.eval(`(() => {
+      const ungrouped = ${POPULATED_UNGROUPED}
+      const rows = [...ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]')]
+        .filter(n => !n.className.includes('archived') && (n.querySelector('[class*="_title"]')?.textContent ?? '') !== '新会话')
+      return JSON.stringify(rows.map(n => n.getAttribute('data-row-key')))
+    })()`))
+    const sessionReorder = await cdp.eval(`(() => {
+      const ungrouped = ${POPULATED_UNGROUPED}
+      const rows = [...ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]')]
+        .filter(n => !n.className.includes('archived') && (n.querySelector('[class*="_title"]')?.textContent ?? '') !== '新会话')
+      if (rows.length < 2) return null
+      const source = rows.at(-2)
+      const target = rows.at(-1)
+      const dataTransfer = new DataTransfer()
+      source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }))
+      const rect = target.getBoundingClientRect()
+      return {
+        source: source.getAttribute('data-row-key'),
+        target: target.getAttribute('data-row-key'),
+        clientY: rect.bottom - 2,
+      }
+    })()`)
+    await sleep(500)
+    if (sessionReorder !== null) {
+      const targetSelector = `[data-row-key="${sessionReorder.target}"]`
+      const sourceSelector = `[data-row-key="${sessionReorder.source}"]`
+      await cdp.eval(`(() => {
+        const target = document.querySelector(${JSON.stringify(targetSelector)})
+        const source = document.querySelector(${JSON.stringify(sourceSelector)})
+        const dataTransfer = new DataTransfer()
+        const options = { bubbles: true, cancelable: true, dataTransfer, clientY: ${JSON.stringify(sessionReorder.clientY)} }
+        target.dispatchEvent(new DragEvent('dragover', options))
+        target.dispatchEvent(new DragEvent('drop', options))
+        source?.dispatchEvent(new DragEvent('dragend', options))
+        return true
+      })()`)
+    }
+    await sleep(1800)
+    const reorderAfter = JSON.parse(await cdp.eval(`(() => {
+      const ungrouped = ${POPULATED_UNGROUPED}
+      const rows = [...ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]')]
+        .filter(n => !n.className.includes('archived') && (n.querySelector('[class*="_title"]')?.textContent ?? '') !== '新会话')
+      return JSON.stringify(rows.map(n => n.getAttribute('data-row-key')))
+    })()`))
+    check(
+      'session rows reorder by dragging within a bucket',
+      sessionReorder !== null
+        && reorderBefore.length >= 2
+        && reorderAfter.length >= 2
+        && reorderAfter.at(-2) === reorderBefore.at(-1)
+        && reorderAfter.at(-1) === reorderBefore.at(-2),
+      `before=${JSON.stringify(reorderBefore.slice(-2))} after=${JSON.stringify(reorderAfter.slice(-2))}`,
+    )
 
     // 6b. Custom-group drag reorder -------------------------------------------------
     const createGroup = async (name) => {

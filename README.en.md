@@ -23,13 +23,13 @@ A live render of the plugin in a real Harness, regenerated with `pnpm shots`: un
 | Capability | Detail |
 |---|---|
 | **Two fixed groups** | Every workspace always has **Ungrouped** (no membership, not archived) and **Archived** (listed in the host's `archivedSessionIds`). The data model keeps them unrenamable and undeletable |
-| **Custom groups** | Create from the workspace-row plus; rename / delete from the group menu; drag a group row to reorder. Deleting only clears membership: the sessions fall back to Ungrouped and are never deleted |
+| **Custom groups** | Create from the workspace-row plus; rename / delete from the group menu (icons and dividing rule match the workspace context menu); drag a group row to reorder. Delete takes effect immediately and only clears membership: the sessions fall back to Ungrouped and are never deleted |
 | **Drag to file** | Drop a session row on a group row to file it; drop on Ungrouped to unfile; dropping on Archived or across workspaces is refused |
 | **Plus buttons** | The workspace-row plus creates a group (name it in place); a group row's chat-plus opens a new session in that group |
 | **Fold and counts** | Clicking a group row folds / unfolds it (same as workspace rows); counts stay visible; **View options** folds or unfolds everything |
 | **Watermark and Show more** | A group folds once it exceeds its watermark; running, waiting-for-input, unread-completed and current rows raise that group's watermark to their position. The watermark only rises and resets when the user folds the group |
 | **Search** | The search box in the panel header filters the session tree by title; the takeover build keeps the upstream `sessions.search` content search and its result list |
-| **Upstream-consistent interaction** | Hovering a row swaps the relative time for actions (`⋯` / archive / pin), a hover card appears after ~0.8 s, right-clicking any row opens the same menu as `⋯`, double-clicking a session title renames it, and menus support ↑ / ↓ / Home / End / Esc |
+| **Upstream-consistent interaction** | Hovering a row swaps the relative time for actions (`⋯` / archive / pin), a hover card appears after ~0.8 s, right-clicking any row opens the same menu as `⋯`, double-clicking a session title renames it, menus support ↑ / ↓ / Home / End / Esc, and session rows can be dragged to reorder inside their group |
 | **Light and dark** | Only `--dsw-*` theme tokens are used, so it follows theme switches; `prefers-reduced-motion` and touch input are taken into account |
 
 ## Install
@@ -94,7 +94,9 @@ dsh plugin --profile desktop remove @psz/dsh-session-groups
 
 - **Create a group**: hover a workspace row → click its plus → type the name in place → Enter; Escape or blur cancels.
 - **Reorder groups**: drag a custom group row above or below another one; the fixed buckets never take part in ordering.
-- **Rename in place**: group menu → rename; the field appears in that group row's own title slot.
+- **Rename in place**: group menu (`⋯` or right-click) → rename; the field appears in that group row's own title slot.
+- **Order sessions inside a group**: drag a session row above/below a sibling; drop it on another group's header to file it there.
+- **Delete without a second confirmation**: the group disappears immediately and its sessions return to Ungrouped.
 - **New sessions land in Ungrouped**: the plugin only writes membership when the user explicitly moves a session; "no record" already means Ungrouped.
 - **Archiving keeps membership**: archiving only moves a session into the Archived bucket; after unarchiving it returns to its group if that group still exists.
 - **No cross-workspace moves**: the host derives a session's workspace from its `cwd`, and there is no "move this session to another workspace" API, so dragging only works inside a workspace.
@@ -153,7 +155,8 @@ The build has three steps: assemble `vendor/` + `src/` into `.build/`, overwrite
 - **Pinning floats within the session's own group** (upstream floats to the top of the workspace); unpinning returns to the current sort order.
 - **Blank sessions show "New session" inline** (upstream leaves the row title empty and only says so in the hover card).
 - **The workspace-row plus creates a group** (upstream it opens a new session; group rows keep their chat-plus for sessions), and Ungrouped carries no `⋯` menu.
-- **The group menu keeps only Rename and Delete**: order moves to dragging a group row and the rename field edits in place.
+- **The group menu keeps only Rename and Delete**: icons and a dividing rule match the workspace context menu, and a group row also opens it on right-click; order moves to dragging a group row, delete takes effect immediately, and the rename field edits in place.
+- **The workspace plus is a plain `+`** that creates a group, while session rows can still be dragged to reorder inside their group.
 - **Row-level foreign seats** (`sidebar.session.row.leading/trailing/hover`) are rendered by this plugin from the slot registry instead of the shipped `renderSlot`: the result looks the same, but an entry that declares and renders its own child slots cannot work.
 - **Menus and dialogs are reimplemented here**: metrics match the shipped primitives, but there are no submenus and no hover-stage animation; menus have arrow-key navigation, rows do not.
 

@@ -14,7 +14,7 @@
  * carries rename and delete only; creation starts from the workspace-row plus and
  * renders `SessionGroupDraftRow` at the spot the new group will occupy.
  */
-import { useState, type DragEvent } from 'react'
+import { useState, type DragEvent, type MouseEvent } from 'react'
 import clsx from 'clsx'
 import {
   IconArchiveOutlineRegular,
@@ -95,9 +95,6 @@ export function SessionGroupRow({
   const [editing, setEditing] = useState(false)
   const [dropActive, setDropActive] = useState(false)
   const [dragHalf, setDragHalf] = useState<GroupDropHalf | null>(null)
-  // Deleting a group is the one destructive action here; it asks first, like the
-  // shipped archive flow does, and says where the sessions go.
-  const [confirmDelete, setConfirmDelete] = useState(false)
   // Keys follow the shipped dictionary: `group.ungrouped` and `row.archived` already
   // exist there, so the fixed buckets need no dictionary registration of their own.
   // A custom group always shows its stored name.
@@ -115,10 +112,8 @@ export function SessionGroupRow({
       setEditing(true)
       return
     }
-    if (action.id === 'delete') {
-      setConfirmDelete(true)
-      return
-    }
+    // Deleting is immediate: the store only clears membership, so the sessions fall
+    // back to Ungrouped and no destructive confirmation is needed.
     onAction?.(action.id)
   }
   const onDragOver = (event: DragEvent<HTMLDivElement>): void => {
@@ -177,6 +172,13 @@ export function SessionGroupRow({
         aria-expanded={!collapsed}
         aria-label={label}
         onClick={editing ? undefined : onToggle}
+        onContextMenu={actions.length === 0
+          ? undefined
+          : (event: MouseEvent<HTMLDivElement>) => {
+            event.preventDefault()
+            event.stopPropagation()
+            setMenuAt({ x: event.clientX, y: event.clientY })
+          }}
         draggable={canReorder && !editing}
         onDragStart={!canReorder
           ? undefined
@@ -250,13 +252,6 @@ export function SessionGroupRow({
           </span>
         )}
       </div>
-      {confirmDelete ? (
-        <div className="dsg-confirm" style={{ '--dsg-indent': `${indent}px` } as Record<string, string>}>
-          <span className="dsg-confirmText">删除分组「{label}」？组内会话会回到未分组。</span>
-          <button type="button" className="dsg-confirmDanger" onClick={() => { setConfirmDelete(false); onAction?.('delete') }}>删除</button>
-          <button type="button" className="dsg-confirmCancel" onClick={() => { setConfirmDelete(false) }}>取消</button>
-        </div>
-      ) : null}
       {menuAt === null ? null : (
         <GroupMenu
           actions={actions}

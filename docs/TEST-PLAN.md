@@ -12,10 +12,10 @@
 ## 运行方式
 
 ```powershell
-pnpm test                 # vitest：当前 107 passed，0 todo
+pnpm test                 # vitest：当前 113 passed，0 todo
 node tools/check.mjs      # 清单 / 产物 / overlay / vendor 校验和 / 模式一致性
 node tools/build.mjs      # 重建 lib/client.js（默认入口）
-pnpm live                 # 真实 Harness + headless Chrome，21 项实机检查
+pnpm live                 # 真实 Harness + headless Chrome，23 项实机检查
 ```
 
 `pnpm test` 与 `check` 都不需要 Harness。`pnpm live` 会在 `.tmp/live-check` 下创建
@@ -25,7 +25,7 @@ pnpm live                 # 真实 Harness + headless Chrome，21 项实机检�
 保留现场与截图。要求已安装 Desktop 运行时与 Chrome/Edge，可用 `DSH_BIN`、
 `CHROME_PATH`、`DSH_REAL_HOME` 覆盖路径。
 
-## 单元覆盖（107）
+## 单元覆盖（113）
 
 | 文件 | 覆盖对象 | 用例 | 说明 |
 |---|---|---|---|
@@ -35,12 +35,13 @@ pnpm live                 # 真实 Harness + headless Chrome，21 项实机检�
 | `tests/drag.spec.ts` | `drag.ts` + `bucket.ts` | 7 | 自定义组/未分组接受；归档目标、跨工作区、归档会话、缺组 id 拒绝；归档保留归属并在取消归档后回组 |
 | `tests/new-session.spec.ts` | `new-session.ts` + `menu.ts` | 8 | 加号归组：优先当前空白、跳过归档空白、无空白时等待；每类桶的加号与动作集 |
 | `tests/reorder.spec.ts` | `reorder.ts` | 7 | 自定义分组拖拽排序：上 / 下插入、首尾移动、原地落下与自拖不写入、跨工作区 id 拒绝、专用 MIME |
+| `tests/session-order.spec.ts` | `session-order.ts` | 6 | 分组内会话拖拽排序：全工作区顺序、其他桶相对顺序、原地落下、空白行/置顶块/跨工作区 id 拒绝 |
 | `tests/store.spec.ts` | `state.ts` + `store.ts` | 11 | Host 路由调用、`{ok,value}` 信封、revision 冲突采纳、快照稳定性、订阅/退订、失败读的 error 相位 |
 | `tests/host.spec.ts` | `index.js` | 14 | 真实 `apply` + 假 `webServer`：sidecar 持久化/损坏隔离、命名规则、revision 守卫、增删改序、assign/prune、回环与同源校验、诊断端点 |
 | `tests/menu.spec.ts` | `menu.ts` | 5 | 分组行动作集（自定义组仅重命名 / 删除，固定桶无菜单）与名称草稿规则 |
 | `tests/parity.spec.ts` | 用户可见契约 | 20 | 渲染/拖拽/分组行 16 条真实断言；另 4 条运行时行为改由 `pnpm live` 覆盖 |
 
-## 实机覆盖（21 项，`tools/live-check.mjs`）
+## 实机覆盖（23 项，`tools/live-check.mjs`）
 
 | 检查 | 说明 |
 |---|---|
@@ -53,9 +54,11 @@ pnpm live                 # 真实 Harness + headless Chrome，21 项实机检�
 | 拖入自定义组 | 真实 `DataTransfer` 触发 dragstart/dragover/drop |
 | 折叠保留计数、展开恢复 | 计数来自总数而非已挂载子行 |
 | 自定义组菜单只有重命名 / 删除 | 不再出现上移 / 下移 |
+| 分组菜单与工作区菜单同构 | 两个菜单项各带图标、删除前有分割线 |
 | 重命名在分组行内 | 输入框与分组行 `data-row-key` 相同、纵向落在行高内 → Enter |
 | 拖动分组行调整顺序 | 专用 MIME 的 dragstart/dragover/drop → 两行顺序互换 |
-| 删除先确认、会话回未分组 | 删除后会话仍在 |
+| 分组内会话行拖拽排序 | 同桶两行拖拽后顺序互换，写入 manual 顺序 |
+| 删除立即生效、会话回未分组 | 不出现确认条，删除后会话仍在 |
 | 外部行座位仍渲染 | seat-probe 注册 `sidebar.session.row.leading`，标记出现在会话行 |
 | 归档会话首击保持打开 | 点击后立即选中，3 秒后仍选中 |
 | Show more 分步展开并可收起 | 5 → 10 → 12 → 收起回 5 |
@@ -74,8 +77,9 @@ pnpm live                 # 真实 Harness + headless Chrome，21 项实机检�
 |---|---|
 | 新会话默认未分组；未记录归属即未分组 | `bucket` |
 | 归档保留归属，取消归档回原组 | `bucket` + `drag` |
-| 删除分组只清归属 | `host` + `bucket` + live 删除检查 |
+| 删除分组只清归属，立即生效（无二次确认） | `host` + `bucket` + live 删除检查 |
 | 自定义组菜单只有重命名 / 删除，固定桶无菜单 | `menu` + live |
+| 分组菜单图标 / 分割线 / 右键打开与工作区菜单同构 | `menu` + live |
 | 工作区加号原地新建分组 | `reorder` + live |
 | 同一工作区不能重名/占用保留名 | `host` |
 | 两个窗口不能互相覆盖 | `store` + `host` |
@@ -86,6 +90,7 @@ pnpm live                 # 真实 Harness + headless Chrome，21 项实机检�
 | 拖入自定义组 / 归入未分组 / 拒绝非法目标 | `drag` + live |
 | 分组加号新建会话并归组 | `new-session` + live |
 | 拖动分组行调整顺序 | `reorder` + live |
+| 分组内会话行拖拽排序 | `session-order` + live |
 | 归档会话可直接打开并保持 | live |
 | 外部行座位（定时任务/forge 等） | live（seat-probe） |
 | 滚动与表头 | live |
@@ -100,7 +105,7 @@ pnpm live                 # 真实 Harness + headless Chrome，21 项实机检�
 
 ## 每次迭代的完成标准
 
-1. `pnpm test` 全绿（107 项，0 todo）；
+1. `pnpm test` 全绿（113 项，0 todo）；
 2. `node tools/check.mjs` 通过；
 3. `node tools/build.mjs` 后产物可解析；
-4. 改动 UI/overlay/插槽时：`pnpm live` 21/21，且 `.client-error` 无新 `render:` 行。
+4. 改动 UI/overlay/插槽时：`pnpm live` 23/23，且 `.client-error` 无新 `render:` 行。

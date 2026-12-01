@@ -28,7 +28,7 @@ overlays/                    Per-file replacements applied at build time
   vendor/ui-workspace/src/client/stores.ts            Archived shown as a group
 tools/build.mjs              Build: pristine tree + overlays -> lib/client.js
 tools/check.mjs              Self-check (manifest, artifact, patch, vendor hashes)
-tools/live-check.mjs         Real Harness + headless Chrome regression (21 checks)
+tools/live-check.mjs         Real Harness + headless Chrome regression (23 checks)
 tools/shots.mjs              Real Harness + headless Chrome README screenshot
 docs/images/                 Demo screenshot embedded by README (generated, not hand-drawn)
 tests/fixtures/seat-probe/   Fixture bundle contributing one row-seat marker
@@ -173,8 +173,9 @@ reviewable set of overlays plus pure modules, not a second renderer:
 | `src/features/session-groups/render.ts` | Fixed buckets, labels/dictionary keys, total counts, current-bucket highlight, per-bucket watermark (`5`, auto-raise to the last attention row within `50`), `+5` Show more / reveal-all / fold reset. |
 | `src/features/session-groups/drag.ts` | `resolveSessionDrop`: custom and Ungrouped accept; Archived target, cross-workspace drop, archived row and a custom target without an id are refused. |
 | `src/features/session-groups/reorder.ts` | Group-row drag: `GROUP_DRAG_TYPE` keeps a group payload apart from a session id; `moveGroupId` inserts before/after a sibling and returns `null` for self-drops, cross-workspace ids and no-op orders. |
+| `src/features/session-groups/session-order.ts` | Session-row drag inside a bucket: `moveSessionInOrder` moves the source against the bucket anchor but returns the complete workspace order, so every other bucket keeps its relative order; blank sources and mixed pinned blocks are refused. |
 | `src/features/session-groups/new-session.ts` | Picks the blank a bucket's `+` should file (current blank first, archived blanks never). |
-| `WorkspaceBrowser.tsx` group actions | The workspace-row `+` opens `SessionGroupDraftRow` at the new group's slot and commits through `sessionGroupsStore.create`; rename (in-place field in the group row), delete and drag-reorder go through the same store. Delete asks first and returns its sessions to Ungrouped. |
+| `WorkspaceBrowser.tsx` group actions | The workspace-row `+` (plus icon) opens `SessionGroupDraftRow` at the new group's slot and commits through `sessionGroupsStore.create`; rename (in-place field in the group row), delete and drag-reorder go through the same store. Delete takes effect immediately and returns its sessions to Ungrouped. Bucket session rows keep real drag wiring for both filing and same-bucket reorder. |
 | `overlays/.../stores.ts` | Initial `archivedFilter: 'show'`, so the fixed Archived bucket is on screen by default like the reference client. |
 
 ### Rules this step added

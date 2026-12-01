@@ -15,7 +15,7 @@ import clsx from 'clsx'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import {
   HoverCard, IconArchiveOutlineRegular,
-  IconFolderCloseRegular, IconFolderOpenRegular, IconProjectAddOutlineRegular,
+  IconFolderCloseRegular, IconFolderOpenRegular, IconPlusOutlineRegular,
   IconNewChatOutlineRegular, IconPinFillRegular,
   IconTriangleRightFillRegular, IconUnarchiveOutlineRegular, relativeTime, StateDot, Tooltip, useRowDragPreview,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -299,7 +299,7 @@ function ProjectRow({
   const createAriaLabel = createAction === undefined
     ? t('actions.newSession.aria', { name: label })
     : createAction.aria(label)
-  const CreateIcon = createAction === undefined ? IconNewChatOutlineRegular : IconProjectAddOutlineRegular
+  const CreateIcon = createAction === undefined ? IconNewChatOutlineRegular : IconPlusOutlineRegular
   const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
   const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)
   const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)

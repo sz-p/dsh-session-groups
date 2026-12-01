@@ -42,6 +42,7 @@ import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
 // shipped project-row markup, and the store feeds the derivation in tree.ts.
 import { SessionGroupDraftRow, SessionGroupRow } from '@session-groups/GroupRow.tsx'
 import { moveGroupId } from '@session-groups/reorder.ts'
+import { moveSessionInOrder } from '@session-groups/session-order.ts'
 import { sessionGroupsStore } from '@session-groups/store.ts'
 import { GROUP_WATERMARK_BASE, dropGroupWatermark, toggleGroupWatermark } from '@session-groups/render.ts'
 import { resolveSessionDrop } from '@session-groups/drag.ts'
@@ -217,6 +218,12 @@ interface DragState {
   /** Workspace id, or {@link UNGROUPED_KEY} for the browser-local loose-session account. */
   accountKey: string
   sessionId: SessionNode['id']
+  /**
+   * Bucket the drag started inside, when the row lives under a session group. The
+   * group layer allows reordering within that bucket only; another bucket is a
+   * "file this session here" target, handled by the group header.
+   */
+  bucketKey?: string
   /** Source row was pinned at drag start; drop targets share the pinned block. */
   pinned: boolean
   /** Row the marker sits on and which half (insert above/below it). */
@@ -475,6 +482,32 @@ function SessionTree({
     const nextOrder = sessionDragOrder(accountSessionIds, renderedSessions, activeDrag, over)
     if (nextOrder !== undefined) setSessionOrder(activeDrag.accountKey, nextOrder)
   }
+  // [session-groups] Reorder one bucket's rows against the workspace-wide order. The
+  // bucket only supplies the visible anchor rows; the persisted order must keep the
+  // sessions of every other bucket, so only the source's position changes.
+  const commitBucketSessionDrag = (
+    activeDrag: DragState,
+    over: NonNullable<DragState['over']>,
+    bucketKey: string,
+    rows: readonly SessionNode[],
+  ): void => {
+    if (sessionDropCommitted.current) return
+    sessionDropCommitted.current = true
+    setDrag(null)
+    if (over.id === activeDrag.sessionId || activeDrag.bucketKey !== bucketKey) return
+    const workspace = workspaces.find(candidate => candidate.workspaceId === activeDrag.accountKey)
+    if (workspace === undefined) return
+    const nextOrder = moveSessionInOrder(
+      workspace.sessionIds,
+      rows,
+      activeDrag.sessionId,
+      over.id,
+      over.half,
+      activeDrag.pinned,
+    )
+    if (nextOrder === null) return
+    setSessionOrder(activeDrag.accountKey, pinCurrentBlank(nextOrder, rows.find(row => row.blank)?.id))
+  }
   const commitWorkspaceDrag = (
     activeDrag: WorkspaceDragState,
     over: NonNullable<WorkspaceDragState['over']>,
@@ -649,6 +682,40 @@ function SessionTree({
           const hidden = child.hiddenCount ?? 0
           const expandedFully = child.watermark === Number.POSITIVE_INFINITY
           const reorderable = kind === 'custom' && groupId !== undefined && group.workspaceId !== undefined
+          // [session-groups] Session reorder stays inside one bucket: the bucket's
+          // rows are anchors into the workspace-wide order, and another bucket's
+          // header stays the "file it there" target.
+          const bucketDrag = (node: SessionNode) => {
+            const sameBucketDrag = drag !== null && drag.accountKey === group.key && drag.bucketKey === bucketKey
+            const compatibleTarget = sameBucketDrag && drag.pinned === node.pinned
+            const normalizeHalf = (half: 'before' | 'after'): 'before' | 'after' =>
+              node.blank ? 'after' : half
+            return {
+              start: () => {
+                sessionDropCommitted.current = false
+                setDrag({ accountKey: group.key, bucketKey, sessionId: node.id, pinned: node.pinned, over: null })
+              },
+              active: compatibleTarget,
+              marker: sameBucketDrag && drag.over?.id === node.id ? drag.over.half : null,
+              hover: (half: 'before' | 'after') => {
+                setDrag(d => (d === null || d.bucketKey !== bucketKey ? d : {
+                  ...d, over: { id: node.id, half: normalizeHalf(half) },
+                }))
+              },
+              drop: (half: 'before' | 'after') => {
+                if (drag === null) return
+                commitBucketSessionDrag(drag, { id: node.id, half: normalizeHalf(half) }, bucketKey, bucketSessions)
+              },
+              end: () => {
+                if (drag?.bucketKey === bucketKey && drag.over !== null && drag.over !== undefined) {
+                  commitBucketSessionDrag(drag, drag.over, bucketKey, bucketSessions)
+                } else {
+                  setDrag(null)
+                }
+                sessionDropCommitted.current = false
+              },
+            }
+          }
           return (
             <div
               role="group"
@@ -706,6 +773,12 @@ function SessionTree({
                 onDropSession={kind === 'archived' || group.workspaceId === undefined
                   ? undefined
                   : (sessionId) => {
+                    // The drop already owns this gesture; the dragged row's dragend
+                    // must not also reorder it inside its old bucket.
+                    sessionDropCommitted.current = true
+                    // Clear the row marker even if the source row unmounted before its
+                    // dragend (for example a filtered bucket disappeared mid-drag).
+                    setDrag(null)
                     // `owningGroupKey` is the Host's cwd-derived membership, so a
                     // session from another workspace is refused rather than filed
                     // against a group the Host would never show it under.
@@ -755,9 +828,9 @@ function SessionTree({
                   renderSlot={renderSlot}
                   renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu}
                   useContextMenuTarget={useContextMenuTarget}
-                  // The row must stay draggable so its drag carries the session id to
-                  // the bucket drop zones; reordering inside the bucket is not offered.
-                  drag={{ start: () => {}, active: false, marker: null, hover: () => {}, drop: () => {}, end: () => {} }}
+                  // The row stays draggable for two gestures: filing it on a bucket
+                  // header, and reordering it around a sibling in this bucket.
+                  drag={bucketDrag(node)}
                   home={home}
                   useSessionAccess={useSessionAccess}
                   t={t}
