@@ -12,7 +12,7 @@
 ## 运行方式
 
 ```powershell
-pnpm test                 # vitest：当前 119 passed，0 todo
+pnpm test                 # vitest：当前 120 passed，0 todo
 node tools/check.mjs      # 清单 / 产物 / overlay / vendor 校验和 / 模式一致性
 node tools/build.mjs      # 重建 lib/client.js（默认入口）
 pnpm live                 # 真实 Harness + headless Chrome，23 项实机检查
@@ -25,7 +25,7 @@ pnpm live                 # 真实 Harness + headless Chrome，23 项实机检�
 保留现场与截图。要求已安装 Desktop 运行时与 Chrome/Edge，可用 `DSH_BIN`、
 `CHROME_PATH`、`DSH_REAL_HOME` 覆盖路径。
 
-## 单元覆盖（119）
+## 单元覆盖（120）
 
 | 文件 | 覆盖对象 | 用例 | 说明 |
 |---|---|---|---|
@@ -40,6 +40,7 @@ pnpm live                 # 真实 Harness + headless Chrome，23 项实机检�
 | `tests/host.spec.ts` | `index.js` | 14 | 真实 `apply` + 假 `webServer`：sidecar 持久化/损坏隔离、命名规则、revision 守卫、增删改序、assign/prune、回环与同源校验、诊断端点 |
 | `tests/menu.spec.ts` | `menu.ts` | 6 | 分组行动作集（自定义组仅重命名 / 删除、删除带危险色与分割线，固定桶无菜单）与名称草稿规则 |
 | `tests/parity.spec.ts` | 用户可见契约 | 21 | 渲染/拖拽/分组行/会话排序 17 条真实断言；另 4 条运行时行为改由 `pnpm live` 覆盖 |
+| `tests/row-trigger.spec.ts` | overlay `Rows.tsx` | 1 | 工作区行与会话行的 `contextMenu.button` 工厂调用都传 `size: 'row'`，三点图标使用行内尺寸（透明底、仅图标悬停高亮） |
 
 ## 实机覆盖（23 项，`tools/live-check.mjs`）
 
@@ -105,7 +106,7 @@ pnpm live                 # 真实 Harness + headless Chrome，23 项实机检�
 
 ## 每次迭代的完成标准
 
-1. `pnpm test` 全绿（119 项，0 todo）；
+1. `pnpm test` 全绿（120 项，0 todo）；
 2. `node tools/check.mjs` 通过；
 3. `node tools/build.mjs` 后产物可解析；
 4. 改动 UI/overlay/插槽时：`pnpm live` 23/23，且 `.client-error` 无新 `render:` 行。

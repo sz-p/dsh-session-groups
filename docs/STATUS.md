@@ -79,7 +79,7 @@ of `pnpm release`. Run it whenever an overlay, layout or slot change lands.
 ```powershell
 pnpm bundle                   # artifact (default client)
 pnpm check                    # invariants
-pnpm test                     # unit + Host contract tests (119, 0 todo)
+pnpm test                     # unit + Host contract tests (120, 0 todo)
 pnpm live                     # real Harness + headless Chrome (23 checks)
 # restart DeepSeek Harness itself (not only the plugin row) after a mode/ownership
 # change, wait ~15 s, then read the append-only diagnostics:
