@@ -339,6 +339,10 @@ function ProjectRow({
             target: { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } },
             label: t('actions.workspace.aria', { name: label }),
             className: css.iconButton,
+            // [session-groups] The context-menu package now styles its own row
+            // control; `className` is ignored there. `size: 'row'` keeps the
+            // ellipsis itself lit on hover, without a background box.
+            size: 'row',
           })
         )}
         {create !== undefined && (
@@ -764,6 +768,7 @@ export function SessionNodeItem({
             target: { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } },
             label: t('actions.session.aria', { name: title }),
             className: css.iconButton,
+            size: 'row',
           })}
           <span className={css.rowQuickActions}>
             {renderSlot('sidebar.workspaces.session.row.action', { sessionId: node.id, displayTitle: row.title })}

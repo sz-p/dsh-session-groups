@@ -4,7 +4,9 @@
 
 ## [Unreleased]
 
-暂无。
+- 修复工作区行与会话行的三点菜单图标悬停时出现灰色背景块的问题：改用 context-menu 包自带的 `size: 'row'` 行内控件，悬停只高亮图标本身。
+- 新增 `tests/row-trigger.spec.ts`，覆盖两个行内 `contextMenu.button` 调用都传入行尺寸。
+- 当前单测 120 项。
 
 ## [1.1.0] - 2026-12-01
 
