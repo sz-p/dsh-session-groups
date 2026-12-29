@@ -16,7 +16,7 @@
 | 项 | 状态 / 证据 |
 |---|---|
 | 许可证 | `LICENSE` = MIT，版权 `sz-p` |
-| 第三方代码合规 | `THIRD_PARTY_NOTICES.md` 复述上游 MIT；`vendor/PROVENANCE.md` + `vendor/CHECKSUMS.json`；`node tools/check.mjs` 校验 41 个 vendor 文件未漂移 |
+| 第三方代码合规 | `THIRD_PARTY_NOTICES.md` 复述上游 MIT；`vendor/PROVENANCE.md` + `vendor/CHECKSUMS.json`；`node tools/check.mjs` 校验 48 个 vendor 文件未漂移 |
 | 中英 README | `README.md` / `README.en.md`，安装、架构、隐私、许可齐全 |
 | 构建产物 | `lib/client.js`（默认入口）已提交，构建可复现（连续两次 `node tools/build.mjs` 的 SHA-256 相同） |
 | 门禁 | `check` 7/7 通过；`vitest run` 9 个文件 99/99 通过 |
@@ -233,7 +233,7 @@ dsh plugin --profile desktop remove @psz/dsh-session-groups
 
 ### 1.6 版本、CHANGELOG 与 tag
 
-- 首个公开版本建议就用 `0.3.0`（与 `package.json` 一致），或 `0.3.1` 以示与内测区分；**不要**发 `1.0.0`，`engines.dsh` 还锁在 `>=0.2.2-rc.1 <0.3.0`。
+- 首个公开版本已按当时的 `0.3.0` 发布。后续版本按 3.5 流程递增版本号，并同步 `engines.dsh`（当前为 `^0.4.0-rc.1`，对应 DSH `0.4.0-rc.1`）。
 - 新增 `CHANGELOG.md`，采用 Keep a Changelog 格式，首条写 `0.3.0 — 首个公开版本`，概述 takeover 模式、两个固定分组、拖拽、加号、水位线、搜索、宿主 sidecar/只读端点。
 - 发布 tag 用带注释 tag：`git tag -a v0.3.0 -m "v0.3.0"`。
 
@@ -439,13 +439,13 @@ npm view '@psz/dsh-session-groups' --json | ConvertFrom-Json | Select-Object nam
 2. `npm version patch|minor` 或手改 `package.json` + `CHANGELOG.md`。
 3. `git tag -a vX.Y.Z -m ...` → push master + tag。
 4. CI 发布；`npm view` 确认；必要时 `npm deprecate` 旧版本。
-5. DSH 出 `0.3.0` 时：先按 `docs/UPSTREAM.md` 对齐 vendor tag、更新 `engines.dsh` 上界，再发新版。
+5. DSH 发布不兼容的大版本时：先按 `docs/UPSTREAM.md` 对齐 vendor tag、更新 `engines.dsh`，重新移植 overlay 并实机验证，再发新版。
 
 ---
 
 ## 4. 面向用户的安装说明（可直接放进 README）
 
-> 要求 DSH Desktop `0.2.2-rc.x`（`engines.dsh` = `>=0.2.2-rc.1 <0.3.0`，已在 `0.2.2-rc.5` 实机验证）。
+> 要求 DSH `0.4.x`（`engines.dsh` = `^0.4.0-rc.1`，已在 `0.4.0-rc.1` 实机验证）。
 >
 > 1. 打开 DSH Web 的 **Plugins** 页面 → **Add plugin** → 输入 `@psz/dsh-session-groups` → 安装并启用。
 > 2. 重启 DSH（host 侧改动需要重启，刷新页面不够）。
@@ -460,7 +460,7 @@ npm view '@psz/dsh-session-groups' --json | ConvertFrom-Json | Select-Object nam
 | 风险 | 说明 / 对策 |
 |---|---|
 | **同名包冲突** | 无 scope 的 `dsh-session-groups` 已被 `westformula1` 发布（另一个实现，最新 0.3.0）。务必用 scope；README 可加一句「与其他同名项目无关」。 |
-| **engines 上界** | `<0.3.0`：DSH 升到 0.3.0 后安装会被 plugin manager 直接拒绝（`incompatible-version`）。升级 DSH 时必须同步发版。 |
+| **engines 上界** | `^0.4.0-rc.1`：DSH 升到 0.5.0 后安装会被 plugin manager 直接拒绝（`incompatible-version`）。升级 DSH 时必须同步对齐 vendor、overlay 与 `engines.dsh` 再发版。 |
 | **内网信息** | 工作树与全部历史中的内网 registry 主机名已清除；今后提交前用 `git grep` 自查，别把公司内网地址、代理配置或 `.npmrc` 带进仓库。 |
 | **提交作者身份** | 提交作者名与邮箱会随历史公开（`git log --format='%an <%ae>'` 查看）。若不希望公开个人邮箱，在首推 GitHub 前用 `git filter-repo --email-callback` 改成 GitHub noreply 邮箱；这会再次改写全部哈希。 |
 | **pnpm 起不来** | 本机 `~/.npmrc` 的 `cafile` 导致 `Invalid CA certificate`；用 3.0 的干净 userconfig 或删掉该行。 |

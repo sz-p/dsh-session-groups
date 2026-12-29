@@ -41,7 +41,10 @@ if (typeof window !== 'undefined') {
 
 export const inject = vendoredInject
 
-export function apply(ctx: Parameters<typeof vendoredApply>[0]): void {
+export function apply(
+  ctx: Parameters<typeof vendoredApply>[0],
+  config: Parameters<typeof vendoredApply>[1],
+): void {
   report(`apply: ${new Date().toISOString()}`)
   // Proves the plugin-owned Host route is reachable from the browser and that the
   // store publishes a stable snapshot. The group layer reads through the same store.
@@ -56,7 +59,7 @@ export function apply(ctx: Parameters<typeof vendoredApply>[0]): void {
     .then(() => report(`groups state: ${describe()}`))
     .catch((error: Error) => report(`groups state failed: ${error.message}`))
   try {
-    vendoredApply(ctx)
+    vendoredApply(ctx, config)
     report('apply done')
   } catch (error) {
     const failure = error as Error

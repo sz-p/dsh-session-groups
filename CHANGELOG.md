@@ -6,6 +6,28 @@
 
 暂无。
 
+## [1.3.0] - 2026-12-29
+
+适配 DSH `0.4.0-rc.1`。
+
+### 变更
+
+- 上游基线从 `dsh-v0.2.2-rc.5` 平移到 `dsh-v0.4.0-rc.1`（commit `a27af8b2…`），并按新上游结构重新移植 6 个 overlay。
+- 浏览器入口 `apply(ctx, config)` 现在接收并原样转发宿主导出的同步配置；`index.js` 新增与官方 `ui-workspace` 同形的 `Config`（`recentViewLimit` / `searchRetryMs` / `searchRetryMaxMs`）。
+- 会话搜索跟进新的 `session/searchStream` 流式端点与 `@deepseek-ai/dsh-util-text-search`；新增 `vendor/util-text-search/src`，构建时内联该原语并把 `fuzzysort@4.0.2` 打进产物。
+- 适配新版上下文菜单 opener API（`useContextMenuOpener`）、工作区环境模型、React 19 与 `/client` 外部依赖路径。
+- `engines.dsh` 改为 `^0.4.0-rc.1`；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-session-status`。
+
+### 修复
+
+- 保持侧栏分组树、工作区加号新建分组、分组折叠/拖拽/水位线、原位重命名、删除即生效、归档会话可直接打开等行为在新版上游上不变。
+
+### 测试
+
+- 更新 `tests/bundle.spec.ts` 以适配新的 `@deepseek-ai/dsh-client-ui-primitives/client` 外部路径；当前 120 项单测全部通过，`node tools/check.mjs` 通过（48 个 vendor 文件校验和一致）。
+- 在临时 `DSH_HOME`、独立 Web 端口与无头 Chrome/CDP 下对 DSH `0.4.0-rc.1` 做实机验证：`node tools/live-check.mjs` 23/23 通过（含分组 CRUD、拖拽归组与组内排序、归档首击、Show more、滚动、键盘与外部槽位探针），无页面异常或控制台错误；另外单独验证了新的 `session/searchStream` 检索路径。
+- `tools/live-check.mjs` 适配 workspace 存储 v3 的环境表播种逻辑，并支持 macOS 的 Desktop/Chrome 路径。
+
 ## [1.2.0] - 2026-12-14
 
 ### 修复

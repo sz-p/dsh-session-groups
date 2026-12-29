@@ -12,7 +12,7 @@ the work log: what is done, what is not, and how to verify either.
 | Client | `exports["./client"]` → `lib/client.js` (the build of the vendored browser + this plugin's group layer) |
 | Fallback | `node tools/mode.mjs feature` + restart DeepSeek Harness: shipped browser with the hand-written `client.js` occupying the region |
 | Host | `index.js`: group sidecar (`<DSH_HOME>/dsh-session-groups/groups.v1.json`) + `/dsh-session-groups/api` routes |
-| Verified on | Harness `0.2.2-rc.5` (Desktop), vendored from tag `dsh-v0.2.2-rc.5` |
+| Verified on | Harness `0.4.0-rc.1` (Desktop), vendored from tag `dsh-v0.4.0-rc.1` |
 
 ## Done and verified
 
@@ -34,8 +34,10 @@ the work log: what is done, what is not, and how to verify either.
 | Group rows: shipped project-row markup/indent, count, plus, popover, immediate delete, drop zone | `SessionGroupRow`, build |
 | Archived default shown as a group (reference-client behaviour) | `overlays/.../stores.ts` (`archivedFilter: 'show'`) |
 | Archived first click kept open | vendored `navigation.ts` overlay (`allowArchivedOpen`) |
-| Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.2.2-rc.5` = `9c2670d3…` |
-| Live takeover verification on the rc.5 runtime | `pnpm live` — independent `DSH_HOME` + temporary web profile + headless Chrome/CDP; 23/23 checks pass (buckets, draft creation, right-click group menu with matching width/radius/row-height and danger hover, in-place rename, group drag reorder, session reorder inside a bucket, immediate delete, archived first click, Show more, scroller, keyboard, seat probe, diagnostics) |
+| Upstream baseline verified (repo, package, tag, commit) | `docs/UPSTREAM.md`; tag `dsh-v0.4.0-rc.1` = `a27af8b2…` |
+| Live takeover verification on the `0.4.0-rc.1` runtime | `pnpm live` — independent `DSH_HOME` + temporary web profile + headless Chrome/CDP; 23/23 checks pass (buckets, draft creation, right-click group menu with matching width/radius/row-height and danger hover, in-place rename, group drag reorder, session reorder inside a bucket, immediate delete, archived first click, Show more, scroller, keyboard, seat probe, diagnostics) |
+| Cross-platform live seed | `tools/live-check.mjs` now reads workspace storage v3 (environment table) as well as v2, accepts macOS Chrome/Desktop paths, and augments the throwaway home with a second workspace's unarchived Sessions when the repo workspace has fewer than two for the reorder check; the real `~/.dsh` is never written |
+| Streamed search smoke | Isolated `0.4.0-rc.1` web instance: entering a query exercises `session/searchStream` and settles on the no-match state with no page exception or console error |
 | README demo screenshot | `pnpm shots` — same throwaway home, this checkout's sessions filed into three demo groups; `docs/images/sidebar-groups.png` is a 2× live render of the light theme |
 | Foreign row seats | `tests/fixtures/seat-probe` registers `sidebar.session.row.leading`; its marker renders inside the shipped session row |
 | Project session history read and digested | `docs/SESSIONS.md` (14 sessions + this iteration) |
@@ -49,7 +51,7 @@ against a real Harness:
    3 s later, with no `render:` line in `.client-error`.
 2. **Foreign row seats** — the seat-probe fixture's marker must appear inside a shipped
    `SessionNodeItem` (the same slot mechanism the schedule/forge plugins use).
-3. **Scrolling** — the rc.5 section scroller reaches the last workspace at 1280×480 and
+3. **Scrolling** — the section scroller reaches the last workspace at 1280×480 and
    the header stays visible.
 4. **Keyboard** — session rows take focus, the shipped workspace menu opens focused,
    ArrowDown moves the active item, Escape closes it.

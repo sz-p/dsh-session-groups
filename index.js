@@ -11,6 +11,21 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile, appendFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import z from '@deepseek-ai/schemastery'
+
+/**
+ * Live Workspace navigation preferences projected to the browser.
+ *
+ * These mirror the shipped `ui-workspace` row. This bundle disables that row and
+ * takes over its browser half, so it must also own the Config schema whose
+ * volatile fields the shipped browser code reads through its synced `apply`
+ * config (`recentViewLimit`, `searchRetryMs`, `searchRetryMaxMs`).
+ */
+export const Config = z.object({
+  recentViewLimit: z.natural().default(10).volatile(),
+  searchRetryMs: z.natural().min(100).max(60_000).default(2_000).volatile(),
+  searchRetryMaxMs: z.natural().min(100).max(300_000).default(30_000).volatile(),
+})
 
 /** Plugin-owned HTTP prefix; the Client half posts relative to the page origin. */
 const ROUTE_PREFIX = '/dsh-session-groups/api'

@@ -9,7 +9,7 @@
  */
 
 import { Fragment, useRef, useState } from 'react'
-import { IconEditOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconEditOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { commitNameDraft, type GroupMenuAction } from './menu.ts'
 
 export { menuActions } from './menu.ts'

@@ -1,6 +1,6 @@
 {
   "name": "@psz/dsh-session-groups",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "Session groups under every workspace in the Harness sidebar, with fixed Ungrouped and Archived buckets.",
   "license": "MIT",
@@ -48,7 +48,7 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": "^0.4.0-rc.1"
   },
   "scripts": {
     "bundle": "node tools/build.mjs",
@@ -79,6 +79,7 @@
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status",
         "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     }
@@ -94,6 +95,8 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "clsx": "^2.1.1"
+    "@deepseek-ai/schemastery": "^3.21.0",
+    "clsx": "^2.1.1",
+    "fuzzysort": "4.0.2"
   }
 }

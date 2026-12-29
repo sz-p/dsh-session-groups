@@ -28,7 +28,7 @@ A live render of the plugin in a real Harness, regenerated with `pnpm shots`: un
 | **Plus buttons** | The workspace-row plus creates a group (name it in place); a group row's chat-plus opens a new session in that group |
 | **Fold and counts** | Clicking a group row folds / unfolds it (same as workspace rows); counts stay visible; **View options** folds or unfolds everything |
 | **Watermark and Show more** | A group folds once it exceeds its watermark; running, waiting-for-input, unread-completed and current rows raise that group's watermark to their position. The watermark only rises and resets when the user folds the group |
-| **Search** | The search box in the panel header filters the session tree by title; the takeover build keeps the upstream `sessions.search` content search and its result list |
+| **Search** | The search box in the panel header filters the session tree by title; the takeover build keeps the upstream `session/searchStream` streamed content search and its result list |
 | **Upstream-consistent interaction** | Hovering a row swaps the relative time for actions (`⋯` / archive / pin), a hover card appears after ~0.8 s, right-clicking any row opens the same menu as `⋯`, double-clicking a session title renames it, menus support ↑ / ↓ / Home / End / Esc, and session rows can be dragged to reorder inside their group |
 | **Light and dark** | Only `--dsw-*` theme tokens are used, so it follows theme switches; `prefers-reduced-motion` and touch input are taken into account |
 
@@ -36,7 +36,7 @@ A live render of the plugin in a real Harness, regenerated with `pnpm shots`: un
 
 ### Requirements
 
-- **DSH Runtime**: DSH Desktop `0.2.2-rc.x` (`engines.dsh` is `>=0.2.2-rc.1 <0.3.0`; verified on `0.2.2-rc.5`).
+- **DSH Runtime**: DSH `0.4.x` (`engines.dsh` is `^0.4.0-rc.1`; verified on `0.4.0-rc.1`).
 - **Development & Build**: Node.js 22+ and pnpm 12+.
 
 ### Installation Methods
@@ -133,19 +133,19 @@ The host half exposes a few **read-only** endpoints under `/dsh-session-groups/a
 
 ## Architecture
 
-The browser half is **built from the upstream repository**: `vendor/` is a byte-for-byte copy of tag `dsh-v0.2.2-rc.5` (commit `9c2670d3…`), edits to shipped files live in `overlays/` at the same repo-relative paths, the plugin's own pure logic and components live in `src/features/session-groups/`, and the build output `lib/client.js` is the default entry.
+The browser half is **built from the upstream repository**: `vendor/` is a byte-for-byte copy of tag `dsh-v0.4.0-rc.1` (commit `a27af8b2…`), edits to shipped files live in `overlays/` at the same repo-relative paths, the plugin's own pure logic and components live in `src/features/session-groups/`, and the build output `lib/client.js` is the default entry.
 
 | Location | Role |
 |---|---|
-| `index.js` | Host half: group sidecar plus the plugin-owned HTTP prefix |
+| `index.js` | Host half: group sidecar plus the plugin-owned HTTP prefix; also exports the `Config` schema mirroring the shipped `ui-workspace` (browser-synced settings) |
 | `vendor/` | Byte-for-byte upstream copy (`vendor/PROVENANCE.md`, `vendor/CHECKSUMS.json`) |
-| `overlays/vendor/ui-workspace/src/client/**` | The few changes the shipped files need (group children in the tree, group rows in the renderer, archived first click, archived shown by default) |
+| `overlays/vendor/ui-workspace/src/client/**` | The few changes the shipped files need (group children in the tree, group rows in the renderer, archived first click, archived shown by default, archived search results open directly, workspace plus creates a group) |
 | `src/features/session-groups/**` | Testable pure logic: `bucket` (bucket derivation), `render` (fold / counts / watermark), `drag` (session drop decisions), `reorder` (group drag ordering), `new-session` (which blank a plus files), `menu` (action set), `state` / `store` (host routes and subscriptions) |
 | `client.js` | Hand-written client used by the `feature` fallback mode |
 | `lib/client.js` | Default entry for takeover mode (the build of `vendor` + `overlays` + `src`) |
 | `tools/` | Build (`build.mjs`), self-check (`check.mjs`), live regression (`live-check.mjs`), README screenshot (`shots.mjs`), mode switch (`mode.mjs`) |
 
-The build has three steps: assemble `vendor/` + `src/` into `.build/`, overwrite files from `overlays/` at identical paths, then bundle with esbuild as CommonJS for the browser and compile `*.module.css` with lightningcss, finally wrapping the result in DSH's loader closure factory. The only externals are the five modules the host itself seeds: `@deepseek-ai/cordis`, `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-primitives`, `react` and `react/jsx-runtime`.
+The build has three steps: assemble `vendor/` + `src/` into `.build/`, overwrite files from `overlays/` at identical paths, then bundle with esbuild as CommonJS for the browser and compile `*.module.css` with lightningcss, finally wrapping the result in DSH's loader closure factory. The only externals are the five modules the host itself seeds: `@deepseek-ai/cordis`, `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-primitives/client`, `react` and `react/jsx-runtime`; `@deepseek-ai/dsh-util-text-search` and `fuzzysort` are bundled into the artifact.
 
 ## Differences from the shipped sidebar
 
@@ -177,7 +177,7 @@ node tools/mode.mjs status   # current entry and what the shipped row should be 
 
 ## Compatibility and risks
 
-- **It takes over the whole browsing region**: if a DSH upgrade changes the `sidebar.workspaces` props, this plugin has to follow (re-align `vendor/` and the two overlays, see `docs/UPSTREAM.md`).
+- **It takes over the whole browsing region**: if a DSH upgrade changes the `sidebar.workspaces` props, this plugin has to follow (re-align `vendor/` and `overlays/`, see `docs/UPSTREAM.md`).
 - **Render failures stay contained**: a broken panel shows a single notice and leaves the rest of the sidebar intact; disabling or removing the plugin restores the shipped list.
 - **Version pinning is deliberate**: sources copied straight from `master` once crashed the renderer on an older runtime, so `vendor/` must be pinned to the tag that matches the running Harness instead of following `master`.
 

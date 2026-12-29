@@ -28,7 +28,7 @@
 | **加号新建** | 工作区行的加号新建分组（原地输入名称）；分组行的聊天加号在该分组下新建会话 |
 | **折叠与计数** | 分组行点击收起 / 展开（与工作区行一致），计数常显；「视图选项」可折叠全部 / 展开全部 |
 | **水位线与显示更多** | 分组超过水位线时折叠；运行中、等待输入、有未读完成、当前会话所在的行会把该分组的显示水位抬到它所在的位置，水位只升不降，用户收起分组时才重置 |
-| **搜索** | 面板顶部搜索框按标题过滤会话树；takeover 构建保留官方的 `sessions.search` 内容检索与结果列表 |
+| **搜索** | 面板顶部搜索框按标题过滤会话树；takeover 构建保留官方的 `session/searchStream` 流式内容检索与结果列表 |
 | **与官方一致的交互** | 行悬停时相对时间换成操作条（`⋯` / 归档 / 置顶）、悬停约 0.8 秒浮出信息卡、右键任意行弹出与 `⋯` 相同的菜单、双击会话标题重命名、菜单支持 ↑ / ↓ / Home / End / Esc；会话行可在所在分组内拖拽排序 |
 | **明暗主题** | 只引用 `--dsw-*` 主题 token，跟随主题切换；考虑 `prefers-reduced-motion` 与触屏 |
 
@@ -36,7 +36,7 @@
 
 ### 环境要求
 
-- **DSH 运行环境**：DSH Desktop `0.2.2-rc.x`（`engines.dsh` 为 `>=0.2.2-rc.1 <0.3.0`，已在 `0.2.2-rc.5` 实机验证）。
+- **DSH 运行环境**：DSH `0.4.x`（`engines.dsh` 为 `^0.4.0-rc.1`，已在 `0.4.0-rc.1` 实机验证）。
 - **开发与构建环境**：Node.js 22+ 与 pnpm 12+。
 
 ### 安装方式
@@ -133,19 +133,19 @@ dsh plugin --profile desktop remove @psz/dsh-session-groups
 
 ## 架构
 
-客户端半边**基于上游原仓库构建**：`vendor/` 是 tag `dsh-v0.2.2-rc.5`（commit `9c2670d3…`）的逐字节拷贝，对官方文件的改动以「同路径覆盖」放在 `overlays/`，插件自己的纯逻辑与组件在 `src/features/session-groups/`，构建产物 `lib/client.js` 是默认入口。
+客户端半边**基于上游原仓库构建**：`vendor/` 是 tag `dsh-v0.4.0-rc.1`（commit `a27af8b2…`）的逐字节拷贝，对官方文件的改动以「同路径覆盖」放在 `overlays/`，插件自己的纯逻辑与组件在 `src/features/session-groups/`，构建产物 `lib/client.js` 是默认入口。
 
 | 位置 | 作用 |
 |---|---|
-| `index.js` | 宿主半边：分组 sidecar + 插件自有 HTTP 前缀 |
+| `index.js` | 宿主半边：分组 sidecar + 插件自有 HTTP 前缀；并导出与官方 `ui-workspace` 同形的 `Config`（浏览器端同步配置） |
 | `vendor/` | 上游源码逐字节拷贝（`vendor/PROVENANCE.md`、`vendor/CHECKSUMS.json`） |
-| `overlays/vendor/ui-workspace/src/client/**` | 官方文件里的少量改动（分组树的 children、渲染区的分组行、归档首击、归档默认显示） |
+| `overlays/vendor/ui-workspace/src/client/**` | 官方文件里的少量改动（分组树的 children、渲染区的分组行、归档首击、归档默认显示、归档搜索结果可直接打开、工作区加号改为新建分组） |
 | `src/features/session-groups/**` | 可测的纯逻辑：`bucket`（桶推导）、`render`（折叠 / 计数 / 水位线）、`drag`（会话拖入决策）、`reorder`（分组拖拽排序）、`new-session`（加号归组）、`menu`（动作集）、`state` / `store`（宿主路由与订阅） |
 | `client.js` | `feature` 回退模式用的手写客户端 |
 | `lib/client.js` | takeover 模式的默认入口（= `vendor` + `overlays` + `src` 的构建产物） |
 | `tools/` | 构建（`build.mjs`）、自检（`check.mjs`）、实机回归（`live-check.mjs`）、README 截图（`shots.mjs`）、模式切换（`mode.mjs`） |
 
-构建分三步：把 `vendor/` + `src/` 组装到 `.build/` → 用 `overlays/` 同路径覆盖 → esbuild 以 CommonJS 打成浏览器包、lightningcss 编译 `*.module.css`，最后包装进 DSH 的 loader 闭包工厂。外部依赖只有宿主自带的 5 个：`@deepseek-ai/cordis`、`@deepseek-ai/dsh-client-store`、`@deepseek-ai/dsh-client-ui-primitives`、`react`、`react/jsx-runtime`。
+构建分三步：把 `vendor/` + `src/` 组装到 `.build/` → 用 `overlays/` 同路径覆盖 → esbuild 以 CommonJS 打成浏览器包、lightningcss 编译 `*.module.css`，最后包装进 DSH 的 loader 闭包工厂。外部依赖只有宿主自带的 5 个：`@deepseek-ai/cordis`、`@deepseek-ai/dsh-client-store`、`@deepseek-ai/dsh-client-ui-primitives/client`、`react`、`react/jsx-runtime`；`@deepseek-ai/dsh-util-text-search` 与 `fuzzysort` 会被打包进产物。
 
 ## 与官方侧栏的差异
 
@@ -177,7 +177,7 @@ node tools/mode.mjs status   # 当前入口与官方行应有的状态
 
 ## 兼容性与风险
 
-- **接管整个浏览区域**：DSH 升级若改动 `sidebar.workspaces` 的 props，本插件需要跟进（重新对齐 `vendor/` 与两个 overlay，见 `docs/UPSTREAM.md`）。
+- **接管整个浏览区域**：DSH 升级若改动 `sidebar.workspaces` 的 props，本插件需要跟进（重新对齐 `vendor/` 与 `overlays/`，见 `docs/UPSTREAM.md`）。
 - **渲染异常可控**：面板渲染出错时只显示一条提示，不影响侧栏其余部分；停用或卸载插件即恢复官方列表。
 - **已知的版本约束**：从 `master` 直接拷来的源码曾与运行版本不匹配导致渲染崩溃，因此 `vendor/` 必须钉在运行版本对应的 tag 上，而不是跟随 `master`。
 

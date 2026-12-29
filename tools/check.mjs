@@ -25,7 +25,7 @@ const WRITE = process.argv.includes('--write')
 const EXTERNALS = [
   '@deepseek-ai/cordis',
   '@deepseek-ai/dsh-client-store',
-  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
   'react',
   'react/jsx-runtime',
 ]

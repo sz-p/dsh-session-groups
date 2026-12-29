@@ -25,7 +25,7 @@ const PLUGIN_ID = '@psz/dsh-session-groups'
 const EXTERNALS = [
   '@deepseek-ai/cordis',
   '@deepseek-ai/dsh-client-store',
-  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
   'react',
   'react/jsx-runtime',
 ]
@@ -135,6 +135,7 @@ const result = await build({
   // they never appear in the shipped bundle's require list.
   alias: {
     '@deepseek-ai/dsh-util-values': './vendor/util-values/src/index.ts',
+    '@deepseek-ai/dsh-util-text-search': './vendor/util-text-search/src/index.ts',
     '@deepseek-ai/dsh-util-workspace-path': './vendor/util-workspace-path/src/index.ts',
     '@deepseek-ai/dsh-api-workspace-controller/default-workspace': './vendor/workspace-controller/src/default-workspace.ts',
     // Lets an overlay (which lives inside the vendored tree) reference this plugin's

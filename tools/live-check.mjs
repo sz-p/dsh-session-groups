@@ -8,7 +8,7 @@
  *   1. an archived session opens on the first click and stays open;
  *   2. foreign `sidebar.session.row.leading` entries still reach the shipped row
  *      (via `tests/fixtures/seat-probe`);
- *   3. the rc.5 section scroller keeps working with the group layer's extra rows;
+ *   3. the section scroller keeps working with the group layer's extra rows;
  *   4. session-row focus and the shipped menu's keyboard navigation still work.
  *
  * It also replays the group CRUD / drag / collapse flows so a build cannot pass the
@@ -23,7 +23,7 @@
  *   node tools/live-check.mjs --keep      # keep the temp home, screenshots and logs
  *
  * Environment overrides:
- *   DSH_APP               Desktop install dir (default %LOCALAPPDATA%\Programs\DeepSeek Harness)
+ *   DSH_APP               Desktop install dir (default %LOCALAPPDATA%\Programs\DeepSeek Harness or /Applications/DeepSeek Harness.app)
  *   DSH_BIN / DSH_CLI     CLI path (defaults to the installed Desktop app)
  *   CHROME_PATH           Chrome/Edge executable
  *   DSH_REAL_HOME         source home to seed from (default ~/.dsh)
@@ -54,9 +54,15 @@ const sleep = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise,
 
 // Tool discovery ---------------------------------------------------------------------
 const LOCAL_APPDATA = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
-const APP = process.env.DSH_APP ?? join(LOCAL_APPDATA, 'Programs', 'DeepSeek Harness')
-const DESKTOP_EXE = process.env.DSH_BIN ?? join(APP, 'DeepSeek Harness.exe')
-const CLI_JS = join(APP, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js')
+const IS_MAC = process.platform === 'darwin'
+const APP = process.env.DSH_APP ?? (IS_MAC
+  ? '/Applications/DeepSeek Harness.app'
+  : join(LOCAL_APPDATA, 'Programs', 'DeepSeek Harness'))
+const DESKTOP_EXE = process.env.DSH_BIN ?? (IS_MAC
+  ? join(APP, 'Contents', 'MacOS', 'DeepSeek Harness')
+  : join(APP, 'DeepSeek Harness.exe'))
+const CLI_JS = join(APP, IS_MAC ? 'Contents' : '', 'Resources', 'app.asar', 'dsh', 'node_modules',
+  '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js')
 
 function findChrome() {
   const candidates = [
@@ -65,6 +71,9 @@ function findChrome() {
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   ].filter(Boolean)
   return candidates.find((path) => existsSync(path))
 }
@@ -133,13 +142,45 @@ function seedHome() {
   const found = findWorkspaceRegistry()
   if (found === undefined) return { seeded: false, reason: 'no ~/.dsh workspace registry' }
   const { realHome, registry } = found
-  const mainPath = resolve(ROOT, '..', '..', '..')
-  const entry = Object.entries(registry.tables.workspaces ?? {})
-    .find(([, workspace]) => resolve(workspace.path).toLowerCase() === mainPath.toLowerCase())
-  if (entry === undefined) return { seeded: false, reason: `no workspace registered for ${mainPath}` }
-  const [workspaceId, workspace] = entry
+  // Workspace storage v3 keeps folders under the environment table instead of
+  // `Workspace.path`; older v2 stores keep a single `path` on the workspace.
+  const environments = registry.tables.environments
+  const archived = new Set(registry.global.archivedSessionIds ?? [])
+  const entries = Object.entries(registry.tables.workspaces ?? {})
+    .map(([workspaceId, workspace]) => {
+      const paths = workspace.defaultEnvironmentId === undefined
+        ? (workspace.path === undefined ? [] : [workspace.path])
+        : (environments?.[workspace.defaultEnvironmentId]?.resources ?? [])
+          .map(resource => resource.path)
+          .filter(Boolean)
+      return {
+        workspaceId,
+        workspace,
+        paths,
+        unarchived: workspace.sessionIds.filter((id) => !archived.has(id)).length,
+      }
+    })
+  const primary = entries.find(({ paths }) =>
+    paths.some(path => resolve(path).toLowerCase() === resolve(ROOT).toLowerCase()))
+  if (primary === undefined) return { seeded: false, reason: `no workspace registered for ${ROOT}` }
+  // The repo's workspace may hold only archived sessions after normal use. Add one
+  // helper workspace with at least two unarchived sessions so the drag-reorder check
+  // still has a source and target in one Ungrouped bucket.
+  const helper = entries
+    .filter((entry) => entry.workspaceId !== primary.workspaceId && entry.unarchived >= 2)
+    .sort((left, right) => right.unarchived - left.unarchived)[0]
+  const { workspaceId, workspace } = primary
+  // Fold the helper's unarchived Sessions into the primary (auto-expanded) Workspace
+  // in the throwaway home only, so the reorder check runs on visible rows.
+  const helperUnarchived = helper === undefined
+    ? []
+    : helper.workspace.sessionIds.filter((id) => !archived.has(id))
+  const seededWorkspace = {
+    ...workspace,
+    sessionIds: [...new Set([...workspace.sessionIds, ...helperUnarchived])],
+  }
   const sessionDirs = indexSessionDirs(realHome)
-  const keptIds = workspace.sessionIds.filter((id) => sessionDirs.has(id))
+  const keptIds = seededWorkspace.sessionIds.filter((id) => sessionDirs.has(id))
 
   const sessionsRoot = join(LIVE_HOME, 'sessions')
   mkdirSync(sessionsRoot, { recursive: true })
@@ -167,17 +208,24 @@ function seedHome() {
     }
   }
 
-  const archived = new Set(registry.global.archivedSessionIds ?? [])
+  const environmentId = workspace.defaultEnvironmentId
+  const environment = environmentId === undefined ? undefined : environments?.[environmentId]
+  const selectedIds = new Set(keptIds)
   const minimal = {
     unit: registry.unit,
     global: {
       initialized: true,
-      defaultWorkspaceId: workspaceId,
-      workspaceIds: registry.global.workspaceIds ?? [workspaceId],
-      archivedSessionIds: [...archived],
-      pinnedSessionIds: registry.global.pinnedSessionIds ?? [],
+      // v3 selects workspaces by id and has no defaultWorkspaceId; keep the v2
+      // field only for a store that still uses it.
+      ...(environment === undefined ? { defaultWorkspaceId: workspaceId } : {}),
+      workspaceIds: [workspaceId],
+      archivedSessionIds: [...archived].filter((id) => selectedIds.has(id)),
+      pinnedSessionIds: (registry.global.pinnedSessionIds ?? []).filter((id) => selectedIds.has(id)),
     },
-    tables: { workspaces: registry.tables.workspaces },
+    tables: {
+      workspaces: { [workspaceId]: seededWorkspace },
+      ...(environment === undefined ? {} : { environments: { [environmentId]: environment } }),
+    },
   }
   mkdirSync(join(LIVE_HOME, 'storages'), { recursive: true })
   writeFileSync(join(LIVE_HOME, 'storages', 'workspace.json'), JSON.stringify(minimal, null, 2), 'utf8')
@@ -383,6 +431,16 @@ const TYPE_NAME = (name) => `(() => {
 const POPULATED_UNGROUPED = `(() => {
   const rows = [...document.querySelectorAll('[data-group-kind="ungrouped"]')]
   return rows.find(row => row.parentElement.querySelectorAll('[data-row-key^="session:"]').length > 0) ?? null
+})()`
+
+/** An Ungrouped bucket holding at least two ordinary rows that can exchange order. */
+const REORDERABLE_UNGROUPED = `(() => {
+  const rows = [...document.querySelectorAll('[data-group-kind="ungrouped"]')]
+  return rows.find((row) => {
+    const sessions = [...row.parentElement.querySelectorAll('[data-row-key^="session:"]')]
+      .filter(n => !n.className.includes('archived') && (n.querySelector('[class*="_title"]')?.textContent ?? '') !== '新会话')
+    return sessions.length >= 2
+  }) ?? null
 })()`
 
 const GROUP_TEXT = `JSON.stringify([...document.querySelectorAll('[data-row-key^="dsg-group:"]')].map(n => ({
@@ -643,6 +701,16 @@ async function run() {
         return JSON.stringify({ background: cs.backgroundColor, color: cs.color })
       })()`))
     }
+    // Read the theme's error token through the browser instead of pinning the
+    // literal from one DSH release; the token's rendered color changed in 0.4.
+    const themeDangerColor = await cdp.eval(`(() => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--dsw-alias-state-error-primary)'
+      document.body.appendChild(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    })()`)
     await cdp.eval(PICK_MENU('重命名'))
     await sleep(300)
     const renameInPlace = await cdp.eval(`(() => {
@@ -677,7 +745,7 @@ async function run() {
         && customMenuMetrics.itemHeight === '34px'
         && customMenuMetrics.itemRadius === '12px'
         && customMenuDangerHover !== null
-        && customMenuDangerHover.color === 'rgb(236, 19, 19)'
+        && customMenuDangerHover.color === themeDangerColor
         && /0\.05\)$/.test(customMenuDangerHover.background),
       JSON.stringify({ shape: customMenuShape, menu: customMenuMetrics, hover: customMenuDangerHover }),
     )
@@ -720,13 +788,13 @@ async function run() {
 
     // 6a. Session-row drag reorder inside a bucket ----------------------------------
     const reorderBefore = JSON.parse(await cdp.eval(`(() => {
-      const ungrouped = ${POPULATED_UNGROUPED}
+      const ungrouped = ${REORDERABLE_UNGROUPED}
       const rows = [...ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]')]
         .filter(n => !n.className.includes('archived') && (n.querySelector('[class*="_title"]')?.textContent ?? '') !== '新会话')
       return JSON.stringify(rows.map(n => n.getAttribute('data-row-key')))
     })()`))
     const sessionReorder = await cdp.eval(`(() => {
-      const ungrouped = ${POPULATED_UNGROUPED}
+      const ungrouped = ${REORDERABLE_UNGROUPED}
       const rows = [...ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]')]
         .filter(n => !n.className.includes('archived') && (n.querySelector('[class*="_title"]')?.textContent ?? '') !== '新会话')
       if (rows.length < 2) return null
@@ -758,7 +826,7 @@ async function run() {
     }
     await sleep(1800)
     const reorderAfter = JSON.parse(await cdp.eval(`(() => {
-      const ungrouped = ${POPULATED_UNGROUPED}
+      const ungrouped = ${REORDERABLE_UNGROUPED}
       const rows = [...ungrouped.parentElement.querySelectorAll('[data-row-key^="session:"]')]
         .filter(n => !n.className.includes('archived') && (n.querySelector('[class*="_title"]')?.textContent ?? '') !== '新会话')
       return JSON.stringify(rows.map(n => n.getAttribute('data-row-key')))
@@ -866,9 +934,17 @@ async function run() {
         const group = document.querySelector('[data-row-key$="::archived"]')?.parentElement
         return group === null || group === undefined ? 0 : group.querySelectorAll('[data-row-key^="session:"]').length
       })()`)
+      const firstStep = overflow === null ? 0 : afterOne - overflow.rows
+      // With at most the step size (5) hidden rows, one click intentionally reveals
+      // everything; the multi-click path only exists while more than 5 stay hidden.
+      const revealsAllInOneStep = afterOne === allShown.rows && firstStep > 0 && firstStep <= 5
       check(
         'Show more adds rows in steps and folds back',
-        overflow !== null && afterOne > overflow.rows && allShown.collapse && allShown.rows > afterOne && folded === overflow.rows,
+        overflow !== null
+          && afterOne > overflow.rows
+          && allShown.collapse
+          && (allShown.rows > afterOne || revealsAllInOneStep)
+          && folded === overflow.rows,
         `start=${overflow?.rows ?? 'n/a'} afterOne=${afterOne} all=${allShown.rows} folded=${folded}`,
       )
     }

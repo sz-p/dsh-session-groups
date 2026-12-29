@@ -49,7 +49,7 @@ function loadBundle(): { id: string; module: LoadedModule } {
       case 'react': return react
       case 'react/jsx-runtime': return jsxRuntime
       case '@deepseek-ai/dsh-client-store': return store
-      case '@deepseek-ai/dsh-client-ui-primitives': return primitiveProxy()
+      case '@deepseek-ai/dsh-client-ui-primitives/client': return primitiveProxy()
       case '@deepseek-ai/cordis': return { Service }
       default: throw new Error(`unexpected external: ${specifier}`)
     }

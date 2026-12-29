@@ -23,12 +23,13 @@ vendor/                      Pristine copy of upstream sources (see PROVENANCE.m
 overlays/                    Per-file replacements applied at build time
   vendor/ui-workspace/src/client/tree.ts             bucket children in deriveGroups
   vendor/ui-workspace/src/client/rows/WorkspaceBrowser.tsx  group rows + fold/watermark
-  vendor/ui-workspace/src/client/rows/Rows.tsx        archived row wording
+  vendor/ui-workspace/src/client/rows/Rows.tsx        workspace plus creates a group
+  vendor/ui-workspace/src/client/rows/SearchResultItem.tsx  archived results open directly
   vendor/ui-workspace/src/client/navigation.ts        keep an archived open
   vendor/ui-workspace/src/client/stores.ts            Archived shown as a group
 tools/build.mjs              Build: pristine tree + overlays -> lib/client.js
 tools/check.mjs              Self-check (manifest, artifact, patch, vendor hashes)
-tools/live-check.mjs         Real Harness + headless Chrome regression (23 checks)
+tools/live-check.mjs         Real Harness + headless Chrome regression (23 checks; workspace v3 seed, Windows/macOS)
 tools/shots.mjs              Real Harness + headless Chrome README screenshot
 docs/images/                 Demo screenshot embedded by README (generated, not hand-drawn)
 tests/fixtures/seat-probe/   Fixture bundle contributing one row-seat marker
@@ -73,7 +74,7 @@ Use the default reporter.
    **without** touching `vendor/` (which stays byte-identical to upstream).
 3. esbuild bundles `src/client/index.ts` as CommonJS, `platform: browser`, with these
    and only these externals: `@deepseek-ai/cordis`, `@deepseek-ai/dsh-client-store`,
-   `@deepseek-ai/dsh-client-ui-primitives`, `react`, `react/jsx-runtime`. That list was
+   `@deepseek-ai/dsh-client-ui-primitives/client`, `react`, `react/jsx-runtime`. That list was
    derived from the shipped bundle's own `require` calls, not guessed.
 4. `*.module.css` is compiled by lightningcss into a hashed class map plus a tagged
    `<style>` injection, mirroring the shipped preset. Our own components can import a
@@ -83,9 +84,11 @@ Use the default reporter.
    rebuild rewrote every class name and the committed artifact churned.
 5. The result is wrapped into the loader closure factory:
    `window.__ModuleLoader__.load({ id, factory(require) { ... return { apply, inject } } })`.
-6. Three specifiers are inlined through aliases because the shipped preset inlines
-   them: `@deepseek-ai/dsh-util-values`, `@deepseek-ai/dsh-util-workspace-path`,
-   `@deepseek-ai/dsh-api-workspace-controller/default-workspace`.
+6. Four specifiers are inlined through aliases because the shipped preset inlines
+   them: `@deepseek-ai/dsh-util-values`, `@deepseek-ai/dsh-util-text-search`,
+   `@deepseek-ai/dsh-util-workspace-path`,
+   `@deepseek-ai/dsh-api-workspace-controller/default-workspace`. `fuzzysort` (imported
+   by the text-search source) is also bundled into the artifact.
 7. `@session-groups/*` is a prefix alias to `src/features/session-groups/*` so overlay
    files can import this plugin's modules without a fragile relative climb.
 
@@ -128,11 +131,13 @@ bundle) and restart the host. The early hand-written client is still on disk as
 3. **Verify with slot state, not error windows.** Client-graph reloads can produce
    transient errors that recover; a slot's `active` flag is the durable signal.
 4. **Match upstream's version.** Sources copied from `master` (`0.2.2-rc.2`) once
-   crashed on the then-running `0.2.2-rc.1` runtime. When the Desktop app auto-updated
-   to `0.2.2-rc.5`, `vendor/` was re-synced to that tag and the two overlays were
-   rebased by three-way merge (rc.5 removed `openSessionMenu`/`useRemoteAccess` in
-   favour of `renderFactorySlot` and added `useSectionScroller`). `vendor/PROVENANCE.md`
-   records the exact tag and commit.
+   crashed on the then-running `0.2.2-rc.1` runtime. For DSH `0.4.0-rc.1`, `vendor/`
+   was re-synced to tag `dsh-v0.4.0-rc.1` and all six overlays were rebased onto the
+   new `ui-workspace` (streamed `session/searchStream`, workspace environments,
+   React 19, `useContextMenuOpener`, `/client` package entry). The Host `index.js`
+   exports the same synced `Config` schema as the shipped row, and the client entry
+   forwards that config to the vendored `apply`. `vendor/PROVENANCE.md` records the
+   exact tag and commit.
 5. The host half must be restarted for `index.js` changes to take effect — a client
    reload does not reload the Host plugin.
 6. **An archived session must survive its own open.** The shipped navigation clears
@@ -169,7 +174,7 @@ reviewable set of overlays plus pure modules, not a second renderer:
 | Location | Role |
 |---|---|
 | `overlays/vendor/ui-workspace/src/client/tree.ts` | `groupChildren(...)` calls `deriveGroupChildren` from `@session-groups/render.ts` for every real workspace and maps bucket rows back to the shipped `SessionNode`. |
-| `WorkspaceBrowser.tsx` (overlay) | `SessionTree` owns bucket fold state and explicit watermarks, renders `SessionGroupRow` + shipped `SessionNodeItem`s, the Show more button, the per-bucket drop zone and the new-session plus. The group document is read through `useSyncExternalStore` and is a memo input. |
+| `WorkspaceBrowser.tsx` (overlay) | `SessionTree` owns bucket fold state and explicit watermarks, renders `SessionGroupRow` + shipped `SessionNodeItem`s, the Show more button, the per-bucket drop zone and the new-session plus. The group document is read through `useSyncExternalStore` and is a memo input. The workspace-row create action opens the inline group draft instead of starting a session. |
 | `src/features/session-groups/render.ts` | Fixed buckets, labels/dictionary keys, total counts, current-bucket highlight, per-bucket watermark (`5`, auto-raise to the last attention row within `50`), `+5` Show more / reveal-all / fold reset. |
 | `src/features/session-groups/drag.ts` | `resolveSessionDrop`: custom and Ungrouped accept; Archived target, cross-workspace drop, archived row and a custom target without an id are refused. |
 | `src/features/session-groups/reorder.ts` | Group-row drag: `GROUP_DRAG_TYPE` keeps a group payload apart from a session id; `moveGroupId` inserts before/after a sibling and returns `null` for self-drops, cross-workspace ids and no-op orders. |
@@ -202,7 +207,7 @@ the behaviours a unit test cannot see:
    profile, starts `dsh web --port 0` and Chrome with a private debugging port;
 3. it dismisses the `aria-modal` onboarding dialogs (they make the app inert), then runs
    17 assertions over the rendered DOM: buckets, group CRUD, real `DataTransfer` drag,
-   archived first click, stepped Show more, the rc.5 section scroller, focus/menu keys,
+   archived first click, stepped Show more, the section scroller, focus/menu keys,
    seat-probe markers and `.client-error`;
 4. it kills both processes and removes the temp tree unless `--keep` is passed.
 
@@ -221,5 +226,3 @@ Rules learned in this step:
    own temp home; otherwise it would quietly boot the user's real profile.
 3. **Give every CDP call a timeout.** A hung `Runtime.evaluate` (awaiting a blocked
    promise) otherwise stalls the whole gate indefinitely.
-
-

@@ -23,7 +23,7 @@ import {
   IconFolderOpenRegular,
   IconNewChatOutlineRegular,
   IconTriangleRightFillRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from '../../../vendor/ui-workspace/src/client/rows/Rows.module.css'
 import type { Bucket } from './bucket.ts'
 import { GroupMenu, InlineGroupNameInput, ensureGroupStyles, menuActions, type GroupMenuAction } from './GroupMenu.tsx'

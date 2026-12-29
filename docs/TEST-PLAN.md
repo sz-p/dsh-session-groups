@@ -7,7 +7,7 @@
    归档首击、外部行座位、滚动、键盘等行为。
 
 行为的事实来源：`README.md`（用户可见行为）、`src/features/session-groups/**`（纯决策）、
-`overlays/**`（官方 rc.5 源码上的少量改动）以及 `tests/fixtures/seat-probe`（外部槽位探针）。
+`overlays/**`（官方 `0.4.0-rc.1` 源码上的少量改动）以及 `tests/fixtures/seat-probe`（外部槽位探针）。
 
 ## 运行方式
 
